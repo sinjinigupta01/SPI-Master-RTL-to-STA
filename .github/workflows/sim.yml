@@ -34,7 +34,7 @@ jobs:
       - name: Build OpenSTA
         if: steps.sta-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get install -y cmake g++ tcl-dev swig bison flex libeigen3-dev zlib1g-dev automake autoconf libtool
+          sudo apt-get install -y cmake g++ tcl-dev swig bison flex libfl-dev libeigen3-dev zlib1g-dev automake autoconf libtool
           scripts/build_opensta.sh
       - name: Install OpenSTA runtime libraries
         if: steps.sta-cache.outputs.cache-hit == 'true'

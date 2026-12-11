@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build OpenSTA (and the CUDD library it needs) into tools/, pinned to fixed
 # commits. Takes a few minutes; skipped if tools/bin/sta already exists.
-# Needs: cmake g++ tcl-dev swig bison flex libeigen3-dev zlib1g-dev automake autoconf libtool
+# Needs: cmake g++ tcl-dev swig bison flex libfl-dev (FlexLexer.h) libeigen3-dev zlib1g-dev automake autoconf libtool
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TOOLS=$PWD/tools
