@@ -1,4 +1,4 @@
-name: SPI simulation
+name: SPI simulation, synthesis and timing
 
 on:
   push:
@@ -10,18 +10,29 @@ permissions:
   contents: read
 
 jobs:
-  sim:
+  flow:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Install Icarus Verilog and Verilator
-        run: sudo apt-get update && sudo apt-get install -y iverilog verilator
-      - name: Lint and simulate
+      - name: Install Icarus Verilog, Verilator and Yosys
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys
+      - name: Lint and RTL simulation
         run: scripts/run_sim.sh
-      - name: Upload logs
+      - name: Download sky130 cell library
+        run: scripts/get_pdk.sh
+      - name: Synthesize to sky130
+        run: scripts/synth.sh
+      - name: Gate-level simulation
+        run: scripts/run_gls.sh
+      - name: Upload logs and reports
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: sim-logs
-          path: build/*.log
+          name: spi-flow
+          path: |
+            build/*.log
+            build/gls/*.log
+            build/syn/*.v
+            build/syn/*.log
+            syn/reports/

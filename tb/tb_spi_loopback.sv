@@ -64,17 +64,26 @@ module tb_spi_loopback;
     wire sclk, mosi, cs_n, miso_out, miso_oe;
     wire miso = miso_oe ? miso_out : 1'bz;
 
+`ifdef GLS
+    // gate-level netlists: synthesized with default parameters
+    spi_master u_master (
+`else
     spi_master #(
         .DATA_W(DATA_W), .CLK_DIV(CLK_DIV),
         .CS_SETUP(CS_SETUP), .CS_HOLD(CS_HOLD), .CS_IDLE(CS_IDLE)
     ) u_master (
+`endif
         .clk(m_clk), .rst_n(rst_n),
         .start(start), .cpol(cpol), .cpha(cpha),
         .tx_data(m_tx), .rx_data(m_rx), .busy(busy), .done(done),
         .sclk(sclk), .mosi(mosi), .miso(miso), .cs_n(cs_n)
     );
 
+`ifdef GLS
+    spi_slave u_slave (
+`else
     spi_slave #(.DATA_W(DATA_W)) u_slave (
+`endif
         .clk(s_clk), .rst_n(rst_n),
         .cpol(cpol), .cpha(cpha),
         .tx_data(s_tx), .rx_data(s_rx), .rx_valid(s_valid),

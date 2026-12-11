@@ -27,10 +27,15 @@ module tb_spi_master;
 
     always #(T_CLK/2) clk = ~clk;
 
+`ifdef GLS
+    // gate-level netlist: synthesized with default parameters, none to pass
+    spi_master dut (
+`else
     spi_master #(
         .DATA_W(DATA_W), .CLK_DIV(CLK_DIV),
         .CS_SETUP(CS_SETUP), .CS_HOLD(CS_HOLD), .CS_IDLE(CS_IDLE)
     ) dut (
+`endif
         .clk(clk), .rst_n(rst_n),
         .start(start), .cpol(cpol), .cpha(cpha),
         .tx_data(tx_data), .rx_data(rx_data),
@@ -218,7 +223,10 @@ module tb_spi_master;
             start <= 1'b0;
             repeat (DATA_W * CLK_DIV) @(posedge clk);   // about half way
             #1 rst_n = 1'b0;                             // asynchronous, between clock edges
-            #1;
+            // Check 3 ns later, still before the next clock edge. The gate-level
+            // flops have a 1 ns clock-to-Q (and reset-to-Q) delay, so checking
+            // after only 1 ns raced with them.
+            #3;
             if (cs_n !== 1'b1 || sclk !== 1'b0 || busy !== 1'b0 || done !== 1'b0) begin
                 $display("FAIL reset-mid-transfer: bus not idle in reset (cs_n=%b sclk=%b busy=%b done=%b)",
                          cs_n, sclk, busy, done);

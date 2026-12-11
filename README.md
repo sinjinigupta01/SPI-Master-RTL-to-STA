@@ -16,7 +16,7 @@ reports, and closing setup and hold.
 | 2 | All four SPI modes (CPOL/CPHA), CS setup/hold/idle timing | Done |
 | 3 | SPI slave and master-to-slave loopback test | Done |
 | 4 | Assertions, corner cases, coverage, parameter checks, random slave clocks | Done |
-| 5 | Yosys synthesis to the SkyWater sky130 library, gate-level simulation | Planned |
+| 5 | Yosys synthesis to the SkyWater sky130 library, gate-level simulation | Done |
 | 6 | First STA: `create_clock`, I/O delays, reading a timing report | Planned |
 | 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Planned |
 | 8 | Timing closure: find the maximum frequency, fix a violating path, hold checks | Planned |
@@ -176,10 +176,38 @@ requires each to be rejected.
 - The slave model in `tb_spi_master.sv` has zero delay, so it cannot catch timing problems on MISO.
   That is what the STA work on days 6 to 8 is for.
 
+## Synthesis (sky130)
+
+`scripts/synth.sh` synthesizes both blocks with Yosys and ABC to the SkyWater
+sky130 `hd` standard cells, typical corner (25 C, 1.80 V), default parameters.
+`scripts/get_pdk.sh` downloads the Liberty file and cell models first, pinned to
+fixed commits. Before synthesis it marks the library's `lpflow` (multi-power-domain)
+and `probe` cells as `dont_use`, matching OpenROAD-flow-scripts. Without that,
+ABC picked an `lpflow_isobufsrc` isolation cell as an ordinary gate.
+
+| Block | Cells | Flip-flops | Area (um^2) |
+| --- | ---: | ---: | ---: |
+| `spi_master` | 202 | 49 | 2240.9 |
+| `spi_slave` | 119 | 37 | 1488.9 |
+
+Full cell lists: `syn/reports/`.
+
+### Gate-level simulation
+
+`scripts/run_gls.sh` reruns both testbenches on the synthesized netlists, using
+the SkyWater functional cell models with a 1 ns unit delay on flip-flops. It
+runs the master testbench (all checks, coverage and corner cases) and the
+loopback testbench at three slave clocks.
+
+| Test (gate level) | Result |
+| --- | --- |
+| Master vs model slave | 128 transfers, 0 errors |
+| Master + slave loopback, fixed clock and seeds 1, 2 | 3 x 216 transfers, 0 errors |
+
 ## Layout
 
 - `rtl/` design sources: `spi_master.sv`, `spi_slave.sv`
 - `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave), `spi_protocol_checker.sv` (shared bus assertions)
-- `scripts/` run scripts
-- `syn/`, `sta/` synthesis and timing (from day 5)
-- `.github/workflows/sim.yml` CI: lint and simulation on every push
+- `syn/reports/` synthesis cell and area reports
+- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`
+- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis and gate-level simulation on every push
