@@ -97,7 +97,14 @@ module spi_master #(
 
     // An SCLK edge happens on this clock. The first edge comes from the
     // SETUP state so that CS_SETUP is exact; the rest come from the divider.
-    wire first_edge = (state == S_SETUP) && (wait_cnt == WAIT_W'(CS_SETUP));
+    //
+    // Timing closure (day 8): comparing the 8-bit wait_cnt with CS_SETUP and
+    // then steering every shift register from the result was the slowest
+    // path in the block. The compare is now done one clock early (against
+    // CS_SETUP - 1) and its result registered, so first_edge comes straight
+    // from a flip-flop. Cycle behavior is unchanged.
+    reg  first_edge_q;
+    wire first_edge = first_edge_q;
     wire next_edge  = (state == S_XFER)  && (div_cnt  == CNT_W'(CLK_DIV - 1));
     wire do_edge    = first_edge || next_edge;
 
@@ -118,11 +125,13 @@ module spi_master #(
             rx_data  <= 0;
             busy     <= 1'b0;
             done     <= 1'b0;
+            first_edge_q <= 1'b0;
             sclk     <= 1'b0;
             mosi     <= 1'b0;
             cs_n     <= 1'b1;
         end else begin
-            done <= 1'b0;
+            done         <= 1'b0;
+            first_edge_q <= 1'b0;
 
             case (state)
                 S_IDLE: begin
@@ -159,8 +168,12 @@ module spi_master #(
                 S_SETUP: begin
                     if (wait_cnt == 0)
                         cs_n <= 1'b0;
-                    if (!first_edge)
+                    if (!first_edge) begin
                         wait_cnt <= wait_cnt + 1'b1;
+                        // wait_cnt reaches CS_SETUP next clock: flag it now
+                        if (wait_cnt == WAIT_W'(CS_SETUP - 1))
+                            first_edge_q <= 1'b1;
+                    end
                 end
 
                 S_XFER: begin

@@ -5,7 +5,9 @@
 # ---------------- system clock ----------------
 # 100 MHz. Before layout there is no clock tree, so the clock is "ideal":
 # uncertainty stands in for jitter plus the skew a real tree would add.
-create_clock -name clk -period 10.0 [get_ports clk]
+# CLK_PERIOD can be set before reading this file (the fmax sweep does).
+if {![info exists CLK_PERIOD]} { set CLK_PERIOD 10.0 }
+create_clock -name clk -period $CLK_PERIOD [get_ports clk]
 set_clock_uncertainty -setup 0.25 [get_clocks clk]
 set_clock_uncertainty -hold  0.10 [get_clocks clk]
 set_clock_transition 0.15 [get_clocks clk]
@@ -15,15 +17,15 @@ set_clock_transition 0.15 [get_clocks clk]
 # logic uses 40% of the cycle on its side, leaving 60% for ours.
 set user_in  [get_ports {start cpol cpha tx_data[*]}]
 set user_out [get_ports {rx_data[*] busy done}]
-set_input_delay  -clock clk -max 4.0 $user_in
+set_input_delay  -clock clk -max [expr {0.4 * $CLK_PERIOD}] $user_in
 set_input_delay  -clock clk -min 0.5 $user_in
-set_output_delay -clock clk -max 4.0 $user_out
+set_output_delay -clock clk -max [expr {0.4 * $CLK_PERIOD}] $user_out
 set_output_delay -clock clk -min 0.0 $user_out
 
 # ---------------- reset ----------------
 # Asynchronous reset. Constrained like an input so STA checks recovery and
 # removal at the flops (the reset version of setup and hold).
-set_input_delay -clock clk -max 4.0 [get_ports rst_n]
+set_input_delay -clock clk -max [expr {0.4 * $CLK_PERIOD}] [get_ports rst_n]
 set_input_delay -clock clk -min 0.5 [get_ports rst_n]
 
 # ---------------- SPI pins ----------------

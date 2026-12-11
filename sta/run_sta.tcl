@@ -3,6 +3,8 @@
 read_liberty $::env(LIB)
 read_verilog $::env(NETLIST)
 link_design $::env(TOP)
+# Optional clock period override (used by the fmax sweep)
+if {[info exists ::env(CLK_PERIOD)]} { set CLK_PERIOD $::env(CLK_PERIOD) }
 read_sdc $::env(SDC)
 
 set out $::env(OUT)
@@ -48,4 +50,14 @@ report_check_types -max_slew -max_capacitance -max_fanout -violators -digits 3 \
 report_worst_slack -max -digits 3 >  $out/${top}_summary.txt
 report_tns         -max -digits 3 >> $out/${top}_summary.txt
 report_worst_slack -min -digits 3 >> $out/${top}_summary.txt
+
+# ---------------- on-chip variation (OCV) ----------------
+# Only the typical-corner library is available here, so approximate process,
+# voltage and temperature spread on the die with derating: late (setup) paths
+# 10% slower, early (hold) paths 10% faster, on cells and nets.
+set_timing_derate -late  1.10
+set_timing_derate -early 0.90
+report_worst_slack -max -digits 3 >  $out/${top}_ocv_summary.txt
+report_worst_slack -min -digits 3 >> $out/${top}_ocv_summary.txt
+report_checks -path_delay min -digits 3 >> $out/${top}_ocv_summary.txt
 exit

@@ -9,25 +9,25 @@ Fanout      Cap     Slew    Delay     Time   Description
                    0.150    0.000    0.000   clock clk (rise edge)
                             0.000    0.000   clock network delay (ideal)
                             4.000    4.000 ^ input external delay
-    49    0.184    0.877    0.611    4.611 ^ rst_n (in)
-                   0.877    0.000    4.611 ^ busy_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)
-                                     4.611   data arrival time
+    50    0.188    0.894    0.623    4.623 ^ rst_n (in)
+                   0.894    0.000    4.623 ^ busy_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)
+                                     4.623   data arrival time
 
                    0.150   10.000   10.000   clock clk (rise edge)
                             0.000   10.000   clock network delay (ideal)
                            -0.250    9.750   clock uncertainty
                             0.000    9.750   clock reconvergence pessimism
                                      9.750 ^ busy_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
-                            0.049    9.799   library recovery time
-                                     9.799   data required time
+                            0.044    9.794   library recovery time
+                                     9.794   data required time
 ---------------------------------------------------------------------------------
-                                     9.799   data required time
-                                    -4.611   data arrival time
+                                     9.794   data required time
+                                    -4.623   data arrival time
 ---------------------------------------------------------------------------------
-                                     5.188   slack (MET)
+                                     5.171   slack (MET)
 
 
-Startpoint: cpha (input port clocked by clk)
+Startpoint: start (input port clocked by clk)
 Endpoint: mosi_sky130_fd_sc_hd__dfrtp_1_Q
           (rising edge-triggered flip-flop clocked by clk)
 Path Group: clk
@@ -37,29 +37,31 @@ Fanout      Cap     Slew    Delay     Time   Description
 ---------------------------------------------------------------------------------
                    0.150    0.000    0.000   clock clk (rise edge)
                             0.000    0.000   clock network delay (ideal)
-                            4.000    4.000 v input external delay
-     2    0.004    0.027    0.019    4.019 v cpha (in)
-                   0.027    0.000    4.019 v cpha_sky130_fd_sc_hd__nor4bb_1_B/B (sky130_fd_sc_hd__nor4bb_1)
-     8    0.022    0.910    0.773    4.792 ^ cpha_sky130_fd_sc_hd__nor4bb_1_B/Y (sky130_fd_sc_hd__nor4bb_1)
-                   0.910    0.003    4.795 ^ mosi_sky130_fd_sc_hd__mux2_1_A0/S (sky130_fd_sc_hd__mux2_1)
-     1    0.002    0.051    0.374    5.169 v mosi_sky130_fd_sc_hd__mux2_1_A0/X (sky130_fd_sc_hd__mux2_1)
-                   0.051    0.003    5.172 v mosi_sky130_fd_sc_hd__dfrtp_1_Q_D_sky130_fd_sc_hd__mux2_1_X/A0 (sky130_fd_sc_hd__mux2_1)
-     1    0.002    0.053    0.273    5.445 v mosi_sky130_fd_sc_hd__dfrtp_1_Q_D_sky130_fd_sc_hd__mux2_1_X/X (sky130_fd_sc_hd__mux2_1)
-                   0.053    0.004    5.449 v mosi_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)
-                                     5.449   data arrival time
+                            4.000    4.000 ^ input external delay
+     4    0.011    0.063    0.044    4.044 ^ start (in)
+                   0.063    0.000    4.044 ^ start_sky130_fd_sc_hd__nand3b_1_C/C (sky130_fd_sc_hd__nand3b_1)
+    15    0.035    0.349    0.298    4.343 v start_sky130_fd_sc_hd__nand3b_1_C/Y (sky130_fd_sc_hd__nand3b_1)
+                   0.349    0.002    4.344 v cpha_sky130_fd_sc_hd__nor2_1_A/B (sky130_fd_sc_hd__nor2_1)
+     8    0.023    0.425    0.450    4.794 ^ cpha_sky130_fd_sc_hd__nor2_1_A/Y (sky130_fd_sc_hd__nor2_1)
+                   0.425    0.005    4.799 ^ mosi_sky130_fd_sc_hd__mux2i_1_A0/S (sky130_fd_sc_hd__mux2i_1)
+     1    0.003    0.114    0.228    5.027 ^ mosi_sky130_fd_sc_hd__mux2i_1_A0/Y (sky130_fd_sc_hd__mux2i_1)
+                   0.114    0.005    5.032 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q_D_sky130_fd_sc_hd__a21oi_1_Y/A2 (sky130_fd_sc_hd__a21oi_1)
+     1    0.002    0.179    0.075    5.107 v mosi_sky130_fd_sc_hd__dfrtp_1_Q_D_sky130_fd_sc_hd__a21oi_1_Y/Y (sky130_fd_sc_hd__a21oi_1)
+                   0.179    0.004    5.111 v mosi_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)
+                                     5.111   data arrival time
 
                    0.150   10.000   10.000   clock clk (rise edge)
                             0.000   10.000   clock network delay (ideal)
                            -0.250    9.750   clock uncertainty
                             0.000    9.750   clock reconvergence pessimism
                                      9.750 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
-                           -0.094    9.656   library setup time
-                                     9.656   data required time
+                           -0.148    9.602   library setup time
+                                     9.602   data required time
 ---------------------------------------------------------------------------------
-                                     9.656   data required time
-                                    -5.449   data arrival time
+                                     9.602   data required time
+                                    -5.111   data arrival time
 ---------------------------------------------------------------------------------
-                                     4.207   slack (MET)
+                                     4.490   slack (MET)
 
 
 Startpoint: cs_n_sky130_fd_sc_hd__dfstp_2_Q
@@ -70,21 +72,21 @@ Path Type: max
 
 Fanout      Cap     Slew    Delay     Time   Description
 ---------------------------------------------------------------------------------
-                   0.150   70.000   70.000   clock clk (rise edge)
-                            0.000   70.000   clock network delay (ideal)
-                   0.150    0.000   70.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
-     2    0.022    0.121    0.600   70.600 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
-                   0.121    0.000   70.600 ^ cs_n (out)
-                                    70.600   data arrival time
+                   0.150   30.000   30.000   clock clk (rise edge)
+                            0.000   30.000   clock network delay (ideal)
+                   0.150    0.000   30.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
+     2    0.022    0.121    0.600   30.600 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
+                   0.121    0.000   30.600 ^ cs_n (out)
+                                    30.600   data arrival time
 
-                          110.000  110.000   clock sclk (rise edge)
-                            0.000  110.000   clock network delay (propagated)
-                            0.000  110.000   clock reconvergence pessimism
-                           -6.000  104.000   output external delay
-                                   104.000   data required time
+                           70.000   70.000   clock sclk (fall edge)
+                            0.000   70.000   clock network delay (propagated)
+                            0.000   70.000   clock reconvergence pessimism
+                           -6.000   64.000   output external delay
+                                    64.000   data required time
 ---------------------------------------------------------------------------------
-                                   104.000   data required time
-                                   -70.600   data arrival time
+                                    64.000   data required time
+                                   -30.600   data arrival time
 ---------------------------------------------------------------------------------
                                     33.400   slack (MET)
 
@@ -94,38 +96,38 @@ max_delay/setup group asynchronous
                                      Required   Actual
 Endpoint                                Delay    Delay    Slack
 ---------------------------------------------------------------
-busy_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-cpha_q_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-div_cnt[0]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-div_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-done_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-edge_cnt[0]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-edge_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-edge_cnt[2]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-edge_cnt[3]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
-in_gap_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.799    4.611    5.188 (MET)
+busy_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+cpha_q_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+div_cnt[0]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+div_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+done_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+edge_cnt[0]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+edge_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+edge_cnt[2]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+edge_cnt[3]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
+first_edge_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    9.794    4.623    5.171 (MET)
 
 max_delay/setup group clk
 
                                      Required   Actual
 Endpoint                                Delay    Delay    Slack
 ---------------------------------------------------------------
-mosi_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.656    5.449    4.207 (MET)
-tx_shift[1]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-tx_shift[2]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-tx_shift[3]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-tx_shift[4]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-tx_shift[5]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-tx_shift[6]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-tx_shift[7]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
-edge_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.662    4.831    4.831 (MET)
-tx_shift[0]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.640    4.703    4.937 (MET)
+mosi_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.602    5.111    4.490 (MET)
+tx_shift[1]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[2]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[3]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[4]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[5]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[6]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[7]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.687    5.108    4.579 (MET)
+tx_shift[0]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.696    5.055    4.641 (MET)
+cpha_q_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.706    4.935    4.772 (MET)
 
 max_delay/setup group sclk
 
                                      Required   Actual
 Endpoint                                Delay    Delay    Slack
 ---------------------------------------------------------------
-cs_n (output)                         104.000   70.600   33.400 (MET)
-mosi (output)                         104.000   70.459   33.541 (MET)
+cs_n (output)                          64.000   30.600   33.400 (MET)
+mosi (output)                         104.000   70.462   33.538 (MET)
 

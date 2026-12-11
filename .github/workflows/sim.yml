@@ -41,6 +41,8 @@ jobs:
         run: sudo apt-get install -y tcl
       - name: Static timing analysis
         run: scripts/run_sta.sh
+      - name: Maximum frequency sweep
+        run: scripts/fmax.sh
       - name: Upload logs and reports
         if: always()
         uses: actions/upload-artifact@v6

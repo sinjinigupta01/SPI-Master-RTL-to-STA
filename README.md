@@ -19,7 +19,7 @@ reports, and closing setup and hold.
 | 5 | Yosys synthesis to the SkyWater sky130 library, gate-level simulation | Done |
 | 6 | First STA: `create_clock`, I/O delays, reading a timing report | Done |
 | 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Done |
-| 8 | Timing closure: find the maximum frequency, fix a violating path, hold checks | Planned |
+| 8 | Timing closure: find the maximum frequency, fix a violating path, hold checks | Done |
 | 9 | Clock domain crossing: slave in the SCLK domain, synchronizers | Planned |
 | 10 | Final results, README write-up | Planned |
 
@@ -187,7 +187,7 @@ ABC picked an `lpflow_isobufsrc` isolation cell as an ordinary gate.
 
 | Block | Cells | Flip-flops | Area (um^2) |
 | --- | ---: | ---: | ---: |
-| `spi_master` | 202 | 49 | 2240.9 |
+| `spi_master` | 201 | 50 | 2192.1 |
 | `spi_slave` | 119 | 37 | 1488.9 |
 
 Full cell lists: `syn/reports/`.
@@ -220,8 +220,55 @@ the user-side ports.
 
 | Block | Clock | Setup WNS | Hold WNS | Worst setup path |
 | --- | --- | ---: | ---: | --- |
-| `spi_master` | 100 MHz | 4.207 ns | 0.317 ns | `cpha` input to `mosi` flop, through a `nor4bb_1` driving 8 loads |
+| `spi_master` | 100 MHz | 4.490 ns | 0.355 ns | `cpha` input to the `mosi` flop |
 | `spi_slave` | 125 MHz | 2.531 ns | 0.247 ns | `cpol` input through edge detection to `rx_data` |
+
+### Maximum frequency and timing closure
+
+`scripts/fmax.sh` binary-searches the shortest clock period that passes setup,
+separately for flop-to-flop paths, paths from/to the user-side ports (40% of
+the cycle outside the block), and the master's SPI pins. Typical corner,
+pre-layout:
+
+| Block | Paths | Min period | fmax |
+| --- | --- | ---: | ---: |
+| `spi_master` | flop to flop | 2.31 ns | 433 MHz |
+| `spi_master` | user I/O | 2.52 ns | 397 MHz |
+| `spi_master` | SPI pins | 4.41 ns | 227 MHz (SCLK 28 MHz) |
+| `spi_slave` | flop to flop | 2.70 ns | 371 MHz |
+| `spi_slave` | user I/O | 3.78 ns | 264 MHz |
+
+The master's flop-to-flop fmax started at 349 MHz (2.86 ns). The critical path
+compared the 8-bit `wait_cnt` with `CS_SETUP` and then steered every shift
+register from the result. ABC's delay-driven mapping (`abc -D`, tried at 2000
+down to 200 ps) produced the same netlist, so the fix went into the RTL: the
+compare is now done one clock early against `CS_SETUP - 1` and registered, so
+`first_edge` comes straight from a flip-flop. That gained 84 MHz, cost one flip-flop and still
+*reduced* area by 49 um^2. All simulations, including exact CS setup timing
+and gate-level runs, still pass. The new critical path is the same pattern for
+`CS_HOLD` and could be fixed the same way.
+
+The SPI pins limit the master more than its logic does: half an SCLK period
+must cover the slave's 17 ns MISO delay, so `clk` cannot go above 227 MHz with
+`CLK_DIV = 4`, which puts SCLK at 28 MHz.
+
+### Hold and on-chip variation
+
+Hold slack does not depend on the clock period. The tightest flop-to-flop hold
+paths are the ones with no logic between flops: the master's receive shift
+register (0.396 ns) and the slave's CS synchronizer (0.271 ns). With 0.10 ns of
+hold uncertainty already included, the design tolerates about 0.37 ns of extra
+clock skew before any hold check fails. This is the number clock-tree synthesis
+would have to respect.
+
+Only the typical-corner Liberty file is available pre-built, so slow and fast
+silicon is approximated with on-chip variation derating: late paths 10% slower,
+early paths 10% faster. Both blocks still pass:
+
+| Block | Setup WNS (OCV) | Hold WNS (OCV) |
+| --- | ---: | ---: |
+| `spi_master` | 4.379 ns | 0.310 ns |
+| `spi_slave` | 2.339 ns | 0.201 ns |
 
 ### SPI interface timing (master)
 
@@ -264,5 +311,5 @@ unconstrained. Full reports: `sta/reports/`.
 - `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave), `spi_protocol_checker.sv` (shared bus assertions)
 - `syn/reports/` synthesis cell and area reports
 - `sta/constraints/` SDC files and waivers, `sta/run_sta.tcl`, `sta/reports/` timing reports
-- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`
+- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`, `fmax.sh`
 - `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis, gate-level simulation and STA on every push

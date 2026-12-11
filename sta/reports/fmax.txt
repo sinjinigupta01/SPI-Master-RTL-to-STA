@@ -1,0 +1,8 @@
+block       paths      min_period       fmax
+spi_master  reg2reg       2.31 ns    433 MHz
+spi_master  io            2.52 ns    397 MHz
+spi_master  spi           4.41 ns    227 MHz
+spi_master  hold             -    worst hold slack 0.355 ns (any period)
+spi_slave   reg2reg       2.70 ns    371 MHz
+spi_slave   io            3.78 ns    264 MHz
+spi_slave   hold             -    worst hold slack 0.247 ns (any period)

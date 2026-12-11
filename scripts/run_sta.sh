@@ -23,8 +23,11 @@ for top in spi_master spi_slave; do
     fi
     setup=$(awk '/worst slack max/ {print $4}' "sta/reports/${top}_summary.txt")
     hold=$(awk '/worst slack min/ {print $4}' "sta/reports/${top}_summary.txt")
-    echo "$top: setup WNS $setup ns, hold WNS $hold ns"
-    awk -v s="$setup" -v h="$hold" 'BEGIN { exit !(s >= 0 && h >= 0) }' || fail=1
+    osetup=$(awk '/worst slack max/ {print $4}' "sta/reports/${top}_ocv_summary.txt")
+    ohold=$(awk '/worst slack min/ {print $4}' "sta/reports/${top}_ocv_summary.txt")
+    echo "$top: setup WNS $setup ns, hold WNS $hold ns (with +/-10% OCV derate: setup $osetup, hold $ohold)"
+    awk -v s="$setup" -v h="$hold" -v os="$osetup" -v oh="$ohold" \
+        'BEGIN { exit !(s >= 0 && h >= 0 && os >= 0 && oh >= 0) }' || fail=1
     [[ -s "sta/reports/${top}_drv.rpt" ]] && { echo "$top: design rule violations:"; cat "sta/reports/${top}_drv.rpt"; fail=1; }
 done
 exit $fail

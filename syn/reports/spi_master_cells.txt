@@ -3,55 +3,51 @@
 
 === spi_master ===
 
-   Number of wires:                202
-   Number of wire bits:            216
-   Number of public wires:         202
-   Number of public wire bits:     216
+   Number of wires:                201
+   Number of wire bits:            215
+   Number of public wires:         201
+   Number of public wire bits:     215
    Number of memories:               0
    Number of memory bits:            0
    Number of processes:              0
-   Number of cells:                202
-     sky130_fd_sc_hd__a211o_1        1
-     sky130_fd_sc_hd__a211oi_1       2
+   Number of cells:                201
+     sky130_fd_sc_hd__a21boi_0       1
      sky130_fd_sc_hd__a21o_1         3
-     sky130_fd_sc_hd__a21oi_1       20
+     sky130_fd_sc_hd__a21oi_1       19
+     sky130_fd_sc_hd__a221o_1        1
+     sky130_fd_sc_hd__a222oi_1       1
      sky130_fd_sc_hd__a22o_1         1
-     sky130_fd_sc_hd__a22oi_1        9
+     sky130_fd_sc_hd__a22oi_1       11
      sky130_fd_sc_hd__a31o_1         1
-     sky130_fd_sc_hd__a31oi_1        2
-     sky130_fd_sc_hd__a41oi_1        1
-     sky130_fd_sc_hd__and3_1         2
+     sky130_fd_sc_hd__a31oi_1       10
+     sky130_fd_sc_hd__a41oi_1        2
+     sky130_fd_sc_hd__and2_0         2
+     sky130_fd_sc_hd__and3_1         1
      sky130_fd_sc_hd__and4_1         1
-     sky130_fd_sc_hd__and4b_1        1
-     sky130_fd_sc_hd__clkinv_1       8
-     sky130_fd_sc_hd__dfrtp_1       47
+     sky130_fd_sc_hd__clkinv_1       4
+     sky130_fd_sc_hd__dfrtp_1       48
      sky130_fd_sc_hd__dfstp_2        2
-     sky130_fd_sc_hd__mux2_1        26
-     sky130_fd_sc_hd__mux2i_1        2
-     sky130_fd_sc_hd__nand2_1       23
-     sky130_fd_sc_hd__nand2b_1       1
-     sky130_fd_sc_hd__nand3_1        5
-     sky130_fd_sc_hd__nand3b_1       1
-     sky130_fd_sc_hd__nand4_1        1
-     sky130_fd_sc_hd__nor2_1        11
-     sky130_fd_sc_hd__nor2b_1        1
-     sky130_fd_sc_hd__nor3_1         6
+     sky130_fd_sc_hd__mux2_1        17
+     sky130_fd_sc_hd__mux2i_1        1
+     sky130_fd_sc_hd__nand2_1       19
+     sky130_fd_sc_hd__nand2b_1       3
+     sky130_fd_sc_hd__nand3_1        1
+     sky130_fd_sc_hd__nand3b_1       2
+     sky130_fd_sc_hd__nand4_1        2
+     sky130_fd_sc_hd__nor2_1        22
+     sky130_fd_sc_hd__nor2b_1        2
+     sky130_fd_sc_hd__nor3_1         7
      sky130_fd_sc_hd__nor4_1         1
-     sky130_fd_sc_hd__nor4bb_1       1
      sky130_fd_sc_hd__o211ai_1       1
      sky130_fd_sc_hd__o21a_1         1
      sky130_fd_sc_hd__o21ai_0        6
-     sky130_fd_sc_hd__o221ai_1       1
-     sky130_fd_sc_hd__o22a_1         1
-     sky130_fd_sc_hd__o22ai_1        1
-     sky130_fd_sc_hd__o311a_1        1
      sky130_fd_sc_hd__o31ai_1        1
-     sky130_fd_sc_hd__o41a_1         1
      sky130_fd_sc_hd__o41ai_1        1
-     sky130_fd_sc_hd__or3_1          2
-     sky130_fd_sc_hd__or3b_1         1
-     sky130_fd_sc_hd__or4_1          2
-     sky130_fd_sc_hd__xor2_1         2
+     sky130_fd_sc_hd__or2_0          1
+     sky130_fd_sc_hd__or3b_1         2
+     sky130_fd_sc_hd__or4_1          1
+     sky130_fd_sc_hd__xnor2_1        1
+     sky130_fd_sc_hd__xor2_1         1
 
-   Chip area for module '\spi_master': 2240.899200
+   Chip area for module '\spi_master': 2192.102400
 
