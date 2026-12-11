@@ -1,0 +1,124 @@
+// tb_spi_loopback.sv
+// The real master talks to the real slave. They run on unrelated clocks,
+// like two separate chips on a board. Checks data in both directions in all
+// four modes.
+
+`timescale 1ns/1ps
+
+module tb_spi_loopback;
+
+    parameter DATA_W   = 8;
+    parameter CLK_DIV  = 4;
+    parameter CS_SETUP = 4;
+    parameter CS_HOLD  = 4;
+    parameter CS_IDLE  = 4;
+    parameter real T_MCLK = 10.0;   // master system clock period, ns
+    parameter real T_SCLK = 8.0;    // slave system clock period, ns
+
+    reg m_clk = 0, s_clk = 0;
+    reg rst_n = 0;
+
+    always #(T_MCLK/2) m_clk = ~m_clk;
+    initial begin
+        #1.3;                         // unrelated phase
+        forever #(T_SCLK/2) s_clk = ~s_clk;
+    end
+
+    // master side
+    reg               start = 0;
+    reg               cpol = 0, cpha = 0;
+    reg  [DATA_W-1:0] m_tx = 0;
+    wire [DATA_W-1:0] m_rx;
+    wire              busy, done;
+
+    // slave side
+    reg  [DATA_W-1:0] s_tx = 0;
+    wire [DATA_W-1:0] s_rx;
+    wire              s_valid;
+
+    // bus
+    wire sclk, mosi, cs_n, miso_out, miso_oe;
+    wire miso = miso_oe ? miso_out : 1'bz;
+
+    spi_master #(
+        .DATA_W(DATA_W), .CLK_DIV(CLK_DIV),
+        .CS_SETUP(CS_SETUP), .CS_HOLD(CS_HOLD), .CS_IDLE(CS_IDLE)
+    ) u_master (
+        .clk(m_clk), .rst_n(rst_n),
+        .start(start), .cpol(cpol), .cpha(cpha),
+        .tx_data(m_tx), .rx_data(m_rx), .busy(busy), .done(done),
+        .sclk(sclk), .mosi(mosi), .miso(miso), .cs_n(cs_n)
+    );
+
+    spi_slave #(.DATA_W(DATA_W)) u_slave (
+        .clk(s_clk), .rst_n(rst_n),
+        .cpol(cpol), .cpha(cpha),
+        .tx_data(s_tx), .rx_data(s_rx), .rx_valid(s_valid),
+        .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso_out), .miso_oe(miso_oe)
+    );
+
+    // count slave rx_valid pulses per transfer
+    integer valid_count = 0;
+    always @(posedge s_clk) if (s_valid) valid_count = valid_count + 1;
+
+    integer errors = 0, tests = 0;
+
+    task do_transfer(input [1:0] mode, input [DATA_W-1:0] mtx, input [DATA_W-1:0] stx);
+        begin
+            // mode and slave data change only while CS is high
+            @(posedge m_clk);
+            cpol  <= mode[1];
+            cpha  <= mode[0];
+            m_tx  <= mtx;
+            s_tx  <= stx;
+            start <= 1'b1;
+            valid_count = 0;
+            @(negedge cs_n);
+            @(posedge m_clk);
+            start <= 1'b0;
+            @(posedge done);
+            // give the slave time to see CS rise through its synchronizer
+            repeat (4) @(posedge s_clk);
+            tests = tests + 1;
+            if (m_rx !== stx) begin
+                $display("FAIL mode %0d: master got %h, slave sent %h", mode, m_rx, stx);
+                errors = errors + 1;
+            end
+            if (s_rx !== mtx) begin
+                $display("FAIL mode %0d: slave got %h, master sent %h", mode, s_rx, mtx);
+                errors = errors + 1;
+            end
+            if (valid_count !== 1) begin
+                $display("FAIL mode %0d: slave rx_valid pulsed %0d times", mode, valid_count);
+                errors = errors + 1;
+            end
+        end
+    endtask
+
+    integer i, m;
+    initial begin
+        $dumpfile("build/tb_spi_loopback.vcd");
+        $dumpvars(0, tb_spi_loopback);
+        #33 rst_n = 1;
+
+        for (m = 0; m < 4; m = m + 1) begin
+            do_transfer(m, 8'hA5, 8'h3C);
+            do_transfer(m, 8'hFF, 8'h00);
+            do_transfer(m, 8'h00, 8'hFF);
+            do_transfer(m, 8'h81, 8'h7E);
+        end
+        for (i = 0; i < 200; i = i + 1)
+            do_transfer($random, $random, $random);
+
+        if (errors == 0) $display("PASS: %0d transfers, 0 errors", tests);
+        else             $display("FAILED: %0d errors in %0d transfers", errors, tests);
+        $finish;
+    end
+
+    initial begin
+        #10_000_000;
+        $display("FAIL: timeout");
+        $finish;
+    end
+
+endmodule
