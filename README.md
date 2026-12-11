@@ -18,7 +18,7 @@ reports, and closing setup and hold.
 | 4 | Assertions, corner cases, coverage, parameter checks, random slave clocks | Done |
 | 5 | Yosys synthesis to the SkyWater sky130 library, gate-level simulation | Done |
 | 6 | First STA: `create_clock`, I/O delays, reading a timing report | Done |
-| 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Planned |
+| 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Done |
 | 8 | Timing closure: find the maximum frequency, fix a violating path, hold checks | Planned |
 | 9 | Clock domain crossing: slave in the SCLK domain, synchronizers | Planned |
 | 10 | Final results, README write-up | Planned |
@@ -222,6 +222,36 @@ the user-side ports.
 | --- | --- | ---: | ---: | --- |
 | `spi_master` | 100 MHz | 4.207 ns | 0.317 ns | `cpha` input to `mosi` flop, through a `nor4bb_1` driving 8 loads |
 | `spi_slave` | 125 MHz | 2.531 ns | 0.247 ns | `cpol` input through edge detection to `rx_data` |
+
+### SPI interface timing (master)
+
+A slave chip never sees `clk`, only SCLK, so the SPI pins are timed against
+SCLK, declared as a generated clock (`clk / 8` for `CLK_DIV = 4`, 12.5 MHz).
+The slave's requirements come from example datasheet numbers for an SPI flash:
+5 ns setup and 5 ns hold for MOSI and CS, 15 ns SCLK-to-MISO, 1 ns per board trace.
+Each port is constrained against both SCLK edges, because the sampling edge
+depends on the SPI mode.
+
+The design always leaves half an SCLK period (`CLK_DIV` clk cycles) between
+the edge that changes data and the edge that samples it. STA has to be told
+that with multicycle paths: setup `CLK_DIV`, and hold `2 * CLK_DIV - 1`
+(counted from OpenSTA's default hold edge, which puts the hold check one half
+SCLK period before the launch). `sta/reports/spi_master_spi_io.rpt` shows
+every clock edge, so you can check the pairing directly:
+
+| Pin | Check | Launch | Capture | Slack |
+| --- | --- | ---: | ---: | ---: |
+| `mosi` | setup | clk @ 70 ns | SCLK @ 110 ns | 33.54 ns |
+| `mosi` | hold | clk @ 0 ns | SCLK @ -40 ns | 35.46 ns |
+| `cs_n` | setup | clk @ 70 ns | SCLK @ 110 ns | 33.40 ns |
+| `cs_n` | hold | clk @ 0 ns | SCLK @ -40 ns | 35.42 ns |
+| `miso` | setup | SCLK @ 0 ns (+17 ns external) | clk @ 40 ns | 22.36 ns |
+| `miso` | hold | SCLK @ 0 ns | clk @ -40 ns | 40.04 ns |
+
+Without the hold multicycle, the MOSI hold check paired a launch with an SCLK
+edge at the same instant and reported a 4.5 ns violation on a path that can
+never happen. Without the setup multicycle, MISO got only one clk period
+(10 ns) for its 17 ns external delay and failed.
 
 The slave's SCLK, CS and MOSI inputs are asynchronous and go into two-flop
 synchronizers, so they are false paths. `sta/constraints/spi_slave.waivers`

@@ -1,0 +1,4 @@
+# check_setup findings that are expected, one regular expression per line.
+# SCLK is the source pin of the generated clock "sclk": it is a clock, so it
+# has no output delay and is not a timing endpoint (see spi_master.sdc).
+^\s*sclk$

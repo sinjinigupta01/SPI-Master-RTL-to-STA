@@ -1,0 +1,4 @@
+Warning: There is 1 output port missing set_output_delay.
+  sclk
+Warning: There is 1 unconstrained endpoint.
+  sclk

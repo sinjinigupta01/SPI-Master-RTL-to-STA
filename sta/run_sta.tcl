@@ -15,6 +15,7 @@ set_wire_load_model -name "Small"
 # Sanity checks on the constraints themselves: unclocked flops, ports with no
 # input/output delay, combinational loops... An empty file means all clear.
 check_setup -verbose > $out/${top}_check_setup.rpt
+file delete -force $out/${top}_spi_io.rpt
 
 # Worst path in each path group (clk, asynchronous), full detail
 report_checks -path_delay max -fields {slew cap input_pins fanout} -digits 3 \
@@ -26,6 +27,18 @@ report_checks -path_delay max -format end -group_path_count 10 -digits 3 \
     >> $out/${top}_setup.rpt
 report_checks -path_delay min -format end -group_path_count 10 -digits 3 \
     >> $out/${top}_hold.rpt
+# Paths through the SPI pins, with every clock edge shown, so the launch and
+# capture edges chosen by the multicycle paths can be checked by eye.
+set spi_ports [get_ports -quiet {mosi cs_n miso}]
+if {[llength $spi_ports] > 0 && [llength [get_clocks -quiet sclk]] > 0} {
+    foreach p {mosi cs_n} {
+        report_checks -to [get_ports $p] -path_delay min_max -format full_clock_expanded \
+            -digits 3 >> $out/${top}_spi_io.rpt
+    }
+    report_checks -from [get_ports miso] -path_delay min_max -format full_clock_expanded \
+        -digits 3 >> $out/${top}_spi_io.rpt
+}
+
 # Design rule checks: slew, capacitance, fanout limits from the library
 report_check_types -max_slew -max_capacitance -max_fanout -violators -digits 3 \
     > $out/${top}_drv.rpt

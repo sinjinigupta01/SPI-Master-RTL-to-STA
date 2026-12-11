@@ -27,10 +27,38 @@ Fanout      Cap     Slew    Delay     Time   Description
                                      0.437   slack (MET)
 
 
+Startpoint: done_sky130_fd_sc_hd__dfrtp_1_Q
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: done (output port clocked by clk)
+Path Group: clk
+Path Type: min
+
+Fanout      Cap     Slew    Delay     Time   Description
+---------------------------------------------------------------------------------
+                   0.150    0.000    0.000   clock clk (rise edge)
+                            0.000    0.000   clock network delay (ideal)
+                   0.150    0.000    0.000 ^ done_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
+     1    0.020    0.207    0.454    0.454 ^ done_sky130_fd_sc_hd__dfrtp_1_Q/Q (sky130_fd_sc_hd__dfrtp_1)
+                   0.207    0.001    0.455 ^ done (out)
+                                     0.455   data arrival time
+
+                   0.150    0.000    0.000   clock clk (rise edge)
+                            0.000    0.000   clock network delay (ideal)
+                            0.100    0.100   clock uncertainty
+                            0.000    0.100   clock reconvergence pessimism
+                            0.000    0.100   output external delay
+                                     0.100   data required time
+---------------------------------------------------------------------------------
+                                     0.100   data required time
+                                    -0.455   data arrival time
+---------------------------------------------------------------------------------
+                                     0.355   slack (MET)
+
+
 Startpoint: cs_n_sky130_fd_sc_hd__dfstp_2_Q
             (rising edge-triggered flip-flop clocked by clk)
-Endpoint: cs_n (output port clocked by clk)
-Path Group: clk
+Endpoint: cs_n (output port clocked by sclk)
+Path Group: sclk
 Path Type: min
 
 Fanout      Cap     Slew    Delay     Time   Description
@@ -42,17 +70,16 @@ Fanout      Cap     Slew    Delay     Time   Description
                    0.063    0.000    0.417 v cs_n (out)
                                      0.417   data arrival time
 
-                   0.150    0.000    0.000   clock clk (rise edge)
-                            0.000    0.000   clock network delay (ideal)
-                            0.100    0.100   clock uncertainty
-                            0.000    0.100   clock reconvergence pessimism
-                            0.000    0.100   output external delay
-                                     0.100   data required time
+                          -40.000  -40.000   clock sclk (rise edge)
+                            0.000  -40.000   clock network delay (propagated)
+                            0.000  -40.000   clock reconvergence pessimism
+                            5.000  -35.000   output external delay
+                                   -35.000   data required time
 ---------------------------------------------------------------------------------
-                                     0.100   data required time
+                                   -35.000   data required time
                                     -0.417   data arrival time
 ---------------------------------------------------------------------------------
-                                     0.317   slack (MET)
+                                    35.417   slack (MET)
 
 
 min_delay/hold group asynchronous
@@ -76,9 +103,7 @@ min_delay/hold group clk
                                      Required   Actual
 Endpoint                                Delay    Delay    Slack
 ---------------------------------------------------------------
-cs_n (output)                           0.100    0.417    0.317 (MET)
 done (output)                           0.100    0.455    0.355 (MET)
-mosi (output)                           0.100    0.458    0.358 (MET)
 rx_data[0] (output)                     0.100    0.460    0.360 (MET)
 rx_data[1] (output)                     0.100    0.460    0.360 (MET)
 rx_data[2] (output)                     0.100    0.460    0.360 (MET)
@@ -86,4 +111,14 @@ rx_data[3] (output)                     0.100    0.460    0.360 (MET)
 rx_data[4] (output)                     0.100    0.460    0.360 (MET)
 rx_data[5] (output)                     0.100    0.460    0.360 (MET)
 rx_data[6] (output)                     0.100    0.460    0.360 (MET)
+rx_data[7] (output)                     0.100    0.460    0.360 (MET)
+busy (output)                           0.100    0.465    0.365 (MET)
+
+min_delay/hold group sclk
+
+                                     Required   Actual
+Endpoint                                Delay    Delay    Slack
+---------------------------------------------------------------
+cs_n (output)                         -35.000    0.417   35.417 (MET)
+mosi (output)                         -35.000    0.458   35.458 (MET)
 

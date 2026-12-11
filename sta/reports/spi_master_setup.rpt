@@ -62,6 +62,33 @@ Fanout      Cap     Slew    Delay     Time   Description
                                      4.207   slack (MET)
 
 
+Startpoint: cs_n_sky130_fd_sc_hd__dfstp_2_Q
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: cs_n (output port clocked by sclk)
+Path Group: sclk
+Path Type: max
+
+Fanout      Cap     Slew    Delay     Time   Description
+---------------------------------------------------------------------------------
+                   0.150   70.000   70.000   clock clk (rise edge)
+                            0.000   70.000   clock network delay (ideal)
+                   0.150    0.000   70.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
+     2    0.022    0.121    0.600   70.600 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
+                   0.121    0.000   70.600 ^ cs_n (out)
+                                    70.600   data arrival time
+
+                          110.000  110.000   clock sclk (rise edge)
+                            0.000  110.000   clock network delay (propagated)
+                            0.000  110.000   clock reconvergence pessimism
+                           -6.000  104.000   output external delay
+                                   104.000   data required time
+---------------------------------------------------------------------------------
+                                   104.000   data required time
+                                   -70.600   data arrival time
+---------------------------------------------------------------------------------
+                                    33.400   slack (MET)
+
+
 max_delay/setup group asynchronous
 
                                      Required   Actual
@@ -93,4 +120,12 @@ tx_shift[6]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    
 tx_shift[7]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.705    5.105    4.600 (MET)
 edge_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.662    4.831    4.831 (MET)
 tx_shift[0]_sky130_fd_sc_hd__dfrtp_1_Q/D (sky130_fd_sc_hd__dfrtp_1)    9.640    4.703    4.937 (MET)
+
+max_delay/setup group sclk
+
+                                     Required   Actual
+Endpoint                                Delay    Delay    Slack
+---------------------------------------------------------------
+cs_n (output)                         104.000   70.600   33.400 (MET)
+mosi (output)                         104.000   70.459   33.541 (MET)
 

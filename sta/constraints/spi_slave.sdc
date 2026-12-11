@@ -26,8 +26,11 @@ set_input_delay -clock clk -min 0.4 [get_ports rst_n]
 set_input_delay -clock clk 0.0 [get_ports {sclk cs_n mosi}]
 set_false_path -from [get_ports {sclk cs_n mosi}]
 
-# MISO is launched by clk but read by the master. Day 7 constrains it against
-# the master's timing; for now just time it to clk like any output.
+# MISO is launched by clk but read by the master, whose clock is unrelated, so
+# no single SDC relation describes it. Its timing against the master is set by
+# the design rule "half SCLK period > 3 slave clocks" (README), checked in
+# simulation. STA here only keeps clk-to-MISO short, since that delay adds to
+# the 3 slave clocks.
 set_output_delay -clock clk -max 3.2 [get_ports miso]
 set_output_delay -clock clk -min 0.0 [get_ports miso]
 
