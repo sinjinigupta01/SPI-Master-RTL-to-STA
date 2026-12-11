@@ -17,7 +17,7 @@ reports, and closing setup and hold.
 | 3 | SPI slave and master-to-slave loopback test | Done |
 | 4 | Assertions, corner cases, coverage, parameter checks, random slave clocks | Done |
 | 5 | Yosys synthesis to the SkyWater sky130 library, gate-level simulation | Done |
-| 6 | First STA: `create_clock`, I/O delays, reading a timing report | Planned |
+| 6 | First STA: `create_clock`, I/O delays, reading a timing report | Done |
 | 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Planned |
 | 8 | Timing closure: find the maximum frequency, fix a violating path, hold checks | Planned |
 | 9 | Clock domain crossing: slave in the SCLK domain, synchronizers | Planned |
@@ -204,10 +204,35 @@ loopback testbench at three slave clocks.
 | Master vs model slave | 128 transfers, 0 errors |
 | Master + slave loopback, fixed clock and seeds 1, 2 | 3 x 216 transfers, 0 errors |
 
+## Static timing analysis
+
+`scripts/run_sta.sh` runs [OpenSTA](https://github.com/parallaxsw/OpenSTA) on the
+synthesized netlists with the constraints in `sta/constraints/`. It fails if
+any setup, hold, recovery or removal check fails, if a slew, capacitance or
+fanout limit is broken, or if `check_setup` finds an unconstrained port or
+endpoint that is not explicitly waived. `scripts/build_opensta.sh` builds
+OpenSTA from a pinned commit; CI caches the build.
+
+Pre-layout assumptions: ideal clocks with 0.25 ns setup and 0.10 ns hold
+uncertainty, the library's "Small" wire-load model, inputs driven by a
+`buf_2`, 0.02 pF on outputs, and 40% of the cycle used outside the block on
+the user-side ports.
+
+| Block | Clock | Setup WNS | Hold WNS | Worst setup path |
+| --- | --- | ---: | ---: | --- |
+| `spi_master` | 100 MHz | 4.207 ns | 0.317 ns | `cpha` input to `mosi` flop, through a `nor4bb_1` driving 8 loads |
+| `spi_slave` | 125 MHz | 2.531 ns | 0.247 ns | `cpol` input through edge detection to `rx_data` |
+
+The slave's SCLK, CS and MOSI inputs are asynchronous and go into two-flop
+synchronizers, so they are false paths. `sta/constraints/spi_slave.waivers`
+records that the three first-stage synchronizer flops are expected to be
+unconstrained. Full reports: `sta/reports/`.
+
 ## Layout
 
 - `rtl/` design sources: `spi_master.sv`, `spi_slave.sv`
 - `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave), `spi_protocol_checker.sv` (shared bus assertions)
 - `syn/reports/` synthesis cell and area reports
-- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`
-- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis and gate-level simulation on every push
+- `sta/constraints/` SDC files and waivers, `sta/run_sta.tcl`, `sta/reports/` timing reports
+- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`
+- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis, gate-level simulation and STA on every push

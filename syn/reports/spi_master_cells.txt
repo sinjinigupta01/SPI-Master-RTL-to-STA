@@ -1,12 +1,12 @@
 
-13. Printing statistics.
+14. Printing statistics.
 
 === spi_master ===
 
    Number of wires:                202
    Number of wire bits:            216
-   Number of public wires:          49
-   Number of public wire bits:      63
+   Number of public wires:         202
+   Number of public wire bits:     216
    Number of memories:               0
    Number of memory bits:            0
    Number of processes:              0

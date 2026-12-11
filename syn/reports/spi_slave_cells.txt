@@ -1,12 +1,12 @@
 
-13. Printing statistics.
+14. Printing statistics.
 
 === spi_slave ===
 
    Number of wires:                120
    Number of wire bits:            134
-   Number of public wires:          39
-   Number of public wire bits:      53
+   Number of public wires:         120
+   Number of public wire bits:     134
    Number of memories:               0
    Number of memory bits:            0
    Number of processes:              0

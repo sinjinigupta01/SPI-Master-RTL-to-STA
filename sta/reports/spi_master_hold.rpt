@@ -1,0 +1,89 @@
+Startpoint: rst_n (input port clocked by clk)
+Endpoint: busy_sky130_fd_sc_hd__dfrtp_1_Q
+          (removal check against rising-edge clock clk)
+Path Group: asynchronous
+Path Type: min
+
+Fanout      Cap     Slew    Delay     Time   Description
+---------------------------------------------------------------------------------
+                   0.150    0.000    0.000   clock clk (rise edge)
+                            0.000    0.000   clock network delay (ideal)
+                            0.500    0.500 ^ input external delay
+    49    0.184    0.877    0.611    1.111 ^ rst_n (in)
+                   0.877    0.000    1.111 ^ busy_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)
+                                     1.111   data arrival time
+
+                   0.150    0.000    0.000   clock clk (rise edge)
+                            0.000    0.000   clock network delay (ideal)
+                            0.100    0.100   clock uncertainty
+                            0.000    0.100   clock reconvergence pessimism
+                                     0.100 ^ busy_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
+                            0.574    0.674   library removal time
+                                     0.674   data required time
+---------------------------------------------------------------------------------
+                                     0.674   data required time
+                                    -1.111   data arrival time
+---------------------------------------------------------------------------------
+                                     0.437   slack (MET)
+
+
+Startpoint: cs_n_sky130_fd_sc_hd__dfstp_2_Q
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: cs_n (output port clocked by clk)
+Path Group: clk
+Path Type: min
+
+Fanout      Cap     Slew    Delay     Time   Description
+---------------------------------------------------------------------------------
+                   0.150    0.000    0.000   clock clk (rise edge)
+                            0.000    0.000   clock network delay (ideal)
+                   0.150    0.000    0.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
+     2    0.022    0.063    0.417    0.417 v cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
+                   0.063    0.000    0.417 v cs_n (out)
+                                     0.417   data arrival time
+
+                   0.150    0.000    0.000   clock clk (rise edge)
+                            0.000    0.000   clock network delay (ideal)
+                            0.100    0.100   clock uncertainty
+                            0.000    0.100   clock reconvergence pessimism
+                            0.000    0.100   output external delay
+                                     0.100   data required time
+---------------------------------------------------------------------------------
+                                     0.100   data required time
+                                    -0.417   data arrival time
+---------------------------------------------------------------------------------
+                                     0.317   slack (MET)
+
+
+min_delay/hold group asynchronous
+
+                                     Required   Actual
+Endpoint                                Delay    Delay    Slack
+---------------------------------------------------------------
+busy_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+cpha_q_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+div_cnt[0]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+div_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+done_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+edge_cnt[0]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+edge_cnt[1]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+edge_cnt[2]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+edge_cnt[3]_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+in_gap_sky130_fd_sc_hd__dfrtp_1_Q/RESET_B (sky130_fd_sc_hd__dfrtp_1)    0.674    1.111    0.437 (MET)
+
+min_delay/hold group clk
+
+                                     Required   Actual
+Endpoint                                Delay    Delay    Slack
+---------------------------------------------------------------
+cs_n (output)                           0.100    0.417    0.317 (MET)
+done (output)                           0.100    0.455    0.355 (MET)
+mosi (output)                           0.100    0.458    0.358 (MET)
+rx_data[0] (output)                     0.100    0.460    0.360 (MET)
+rx_data[1] (output)                     0.100    0.460    0.360 (MET)
+rx_data[2] (output)                     0.100    0.460    0.360 (MET)
+rx_data[3] (output)                     0.100    0.460    0.360 (MET)
+rx_data[4] (output)                     0.100    0.460    0.360 (MET)
+rx_data[5] (output)                     0.100    0.460    0.360 (MET)
+rx_data[6] (output)                     0.100    0.460    0.360 (MET)
+

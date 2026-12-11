@@ -25,6 +25,9 @@ hilomap -singleton -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__c
 setundef -zero
 splitnets
 opt_clean -purge
+# give flops and gates names based on the signals they drive, so timing
+# reports say "sclk_reg" style names instead of _329_
+autoname
 check -assert
 tee -o syn/reports/${top}_cells.txt stat -liberty $LIB
 write_verilog -noattr -noexpr -nohex -nodec build/syn/$top.v

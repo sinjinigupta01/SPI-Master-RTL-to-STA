@@ -25,6 +25,22 @@ jobs:
         run: scripts/synth.sh
       - name: Gate-level simulation
         run: scripts/run_gls.sh
+      - name: Cache OpenSTA build
+        id: sta-cache
+        uses: actions/cache@v4
+        with:
+          path: tools/
+          key: opensta-${{ runner.os }}-${{ hashFiles('scripts/build_opensta.sh') }}
+      - name: Build OpenSTA
+        if: steps.sta-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y cmake g++ tcl-dev swig bison flex libeigen3-dev zlib1g-dev automake autoconf libtool
+          scripts/build_opensta.sh
+      - name: Install OpenSTA runtime libraries
+        if: steps.sta-cache.outputs.cache-hit == 'true'
+        run: sudo apt-get install -y tcl
+      - name: Static timing analysis
+        run: scripts/run_sta.sh
       - name: Upload logs and reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -36,3 +52,4 @@ jobs:
             build/syn/*.v
             build/syn/*.log
             syn/reports/
+            sta/reports/

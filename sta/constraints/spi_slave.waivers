@@ -1,0 +1,4 @@
+# check_setup findings that are expected, one regular expression per line.
+# The first synchronizer flops have no timing check on purpose: their inputs
+# are asynchronous and false-pathed (see spi_slave.sdc).
+^\s*(sclk|cs|mosi)_s\[0\]_\S+/D$
