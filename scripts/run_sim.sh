@@ -20,7 +20,7 @@ for cfg in "${configs[@]}"; do
     out="build/sim_div$1_w$2_s$3_h$4_i$5"
     iverilog -g2012 -Wall -P tb_spi_master.CLK_DIV="$1" -P tb_spi_master.DATA_W="$2" \
         -P tb_spi_master.CS_SETUP="$3" -P tb_spi_master.CS_HOLD="$4" -P tb_spi_master.CS_IDLE="$5" \
-        -o "$out" rtl/spi_master.sv tb/tb_spi_master.sv
+        -o "$out" rtl/spi_master.sv tb/spi_protocol_checker.sv tb/tb_spi_master.sv
     result=$(vvp -n "$out" | tee "$out.log" | grep -E '^(PASS|FAIL)' | tail -1)
     echo "CLK_DIV=$1 DATA_W=$2 CS_SETUP=$3 CS_HOLD=$4 CS_IDLE=$5: $result"
     [[ "$result" == PASS* ]] || fail=1
@@ -43,10 +43,36 @@ for cfg in "${lb_configs[@]}"; do
     out="build/loopback_div$1_ts$2_s$3_h$4_w$5"
     iverilog -g2012 -Wall -P tb_spi_loopback.CLK_DIV="$1" -P tb_spi_loopback.T_SCLK="$2" \
         -P tb_spi_loopback.CS_SETUP="$3" -P tb_spi_loopback.CS_HOLD="$4" -P tb_spi_loopback.DATA_W="$5" \
-        -o "$out" rtl/spi_master.sv rtl/spi_slave.sv tb/tb_spi_loopback.sv
+        -o "$out" rtl/spi_master.sv rtl/spi_slave.sv tb/spi_protocol_checker.sv tb/tb_spi_loopback.sv
     result=$(vvp -n "$out" | tee "$out.log" | grep -E '^(PASS|FAILED)' | tail -1)
     echo "CLK_DIV=$1 T_SLAVE=$2ns CS_SETUP=$3 CS_HOLD=$4 DATA_W=$5 (expect $6): $result"
     [[ "$result" == $6* ]] || fail=1
+    # passing settings: also try 5 random slave clock periods and phases
+    if [[ "$6" == PASS ]]; then
+        for seed in 1 2 3 4 5; do
+            r=$(vvp -n "$out" +seed=$seed | tee "$out.seed$seed.log" | grep -E '^(PASS|FAILED)' | tail -1)
+            clk=$(grep -m1 'Slave clock' "$out.seed$seed.log" | sed 's/Slave clock: //')
+            echo "    seed $seed ($clk): $r"
+            [[ "$r" == PASS* ]] || fail=1
+        done
+    fi
+done
+
+echo "== Bad parameters must stop the build =="
+# Each of these must end in a FATAL from the parameter checks.
+for bad in "CLK_DIV=1" "CS_SETUP=0" "CS_SETUP=300" "CS_HOLD=0" "CS_IDLE=256"; do
+    out="build/badparam_${bad/=/_}"
+    iverilog -g2012 -P tb_spi_master.$bad -o "$out" \
+        rtl/spi_master.sv tb/spi_protocol_checker.sv tb/tb_spi_master.sv 2>/dev/null
+    # Save the output first: vvp exits with status 1 after $fatal, and with
+    # pipefail that made "vvp | grep -q FATAL" count as no match.
+    msg=$(vvp -n "$out" 2>&1 || true)
+    if [[ "$msg" == *FATAL* ]]; then
+        echo "$bad: rejected"
+    else
+        echo "$bad: NOT rejected"
+        fail=1
+    fi
 done
 
 exit $fail

@@ -49,10 +49,15 @@ module tb_spi_master;
     // timing measurements
     realtime t_cs_fall = -1.0e9, t_cs_rise = -1.0e9, t_first_edge, t_last_edge;
     realtime t_prev_cs_rise = -1.0e9;
-    realtime t_sclk_change  = -1.0e9;
     integer  timing_errors = 0;
 
     assign miso = cs_n ? 1'bz : slave_miso;
+
+    // bus-level rules (SCLK/CS races, MOSI stability, edge count, idle level)
+    spi_protocol_checker #(.DATA_W(DATA_W)) u_checker (
+        .rst_n(rst_n), .cpol(cpol), .cpha(cpha),
+        .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso)
+    );
 
     always @(negedge cs_n) begin
         t_cs_fall   = $realtime;
@@ -60,14 +65,6 @@ module tb_spi_master;
         slave_rx    = 0;
         slave_shift = slave_tx;
         slave_miso  = s_cpha ? 1'b0 : slave_shift[DATA_W-1];
-        if (t_sclk_change == $realtime) begin
-            $display("FAIL: SCLK changed at the same time CS fell (%0t)", $realtime);
-            timing_errors = timing_errors + 1;
-        end
-        if (sclk !== s_cpol) begin
-            $display("FAIL: SCLK idle level %b at CS fall, expected %b", sclk, s_cpol);
-            timing_errors = timing_errors + 1;
-        end
         if ((t_cs_fall - t_prev_cs_rise) < CS_IDLE * T_CLK) begin
             $display("FAIL: CS high for only %0.1f ns, need %0d clocks",
                      t_cs_fall - t_prev_cs_rise, CS_IDLE);
@@ -77,22 +74,8 @@ module tb_spi_master;
 
     always @(posedge cs_n) begin
         t_cs_rise      = $realtime;
-        if (rst_n && t_sclk_change == $realtime) begin
-            $display("FAIL: SCLK changed at the same time CS rose (%0t)", $realtime);
-            timing_errors = timing_errors + 1;
-        end
         // CS going high during reset is not the end of a transfer
         if (rst_n) t_prev_cs_rise = t_cs_rise;
-    end
-
-    // SCLK must never move at the same instant CS falls or rises:
-    // a slave could count that as an edge.
-    always @(sclk) begin
-        t_sclk_change = $realtime;
-        if (rst_n && t_sclk_change == t_cs_fall || t_sclk_change == t_cs_rise) begin
-            $display("FAIL: SCLK changed at the same time CS moved (%0t)", $realtime);
-            timing_errors = timing_errors + 1;
-        end
     end
 
     // any SCLK change while CS is low is a protocol edge
@@ -121,6 +104,24 @@ module tb_spi_master;
     integer tests  = 0;
     integer mode_tests [0:3];
 
+    // ---------------- functional coverage ----------------
+    // Bins: SPI mode x MOSI data pattern, plus corner-case scenarios.
+    localparam [DATA_W-1:0] ALL0 = {DATA_W{1'b0}};
+    localparam [DATA_W-1:0] ALL1 = {DATA_W{1'b1}};
+    localparam [DATA_W-1:0] ALT  = {(DATA_W + 1) / 2{2'b01}};   // ...0101
+    localparam [DATA_W-1:0] ALTN = ~ALT;                         // ...1010
+    localparam NPAT = 4;
+    integer cov_mode_pat [0:3][0:NPAT-1];
+    integer cov_ignored_start = 0;   // start pulsed while busy, correctly ignored
+    integer cov_reset_mid     = 0;   // reset in the middle of a transfer, recovered
+
+    function integer pattern_class(input [DATA_W-1:0] d);
+        if (d == ALL0)                    pattern_class = 0;
+        else if (d == ALL1)               pattern_class = 1;
+        else if (d == ALT || d == ALTN)   pattern_class = 2;
+        else                              pattern_class = 3;
+    endfunction
+
     task do_transfer(input [1:0] mode, input [DATA_W-1:0] m_tx, input [DATA_W-1:0] s_tx);
         realtime setup_t, hold_t;
         begin
@@ -142,6 +143,7 @@ module tb_spi_master;
             @(negedge clk);
             tests = tests + 1;
             mode_tests[mode] = mode_tests[mode] + 1;
+            cov_mode_pat[mode][pattern_class(m_tx)] = cov_mode_pat[mode][pattern_class(m_tx)] + 1;
 
             if (rx_data !== s_tx) begin
                 $display("FAIL mode %0d: master got %h, slave sent %h", mode, rx_data, s_tx);
@@ -172,7 +174,65 @@ module tb_spi_master;
         end
     endtask
 
-    integer i, m;
+    // Corner case: while a transfer runs, change tx_data and pulse start.
+    // The master must ignore both: one frame, original data.
+    task start_while_busy(input [DATA_W-1:0] m_tx, input [DATA_W-1:0] s_tx);
+        integer frames_before;
+        begin
+            frames_before = u_checker.frames;
+            s_cpol = 0; s_cpha = 0;
+            slave_tx = s_tx;
+            @(posedge clk);
+            cpol <= 0; cpha <= 0; tx_data <= m_tx; start <= 1'b1;
+            @(negedge cs_n);
+            @(posedge clk);
+            start <= 1'b0;
+            repeat (3 * CLK_DIV) @(posedge clk);       // well inside the frame
+            tx_data <= ~m_tx;
+            start   <= 1'b1;
+            @(posedge clk);
+            start   <= 1'b0;
+            @(posedge done);
+            while (busy) @(posedge clk);                // wait out the idle gap
+            repeat (2) @(posedge clk);
+            if (slave_rx !== m_tx || rx_data !== s_tx || cs_n !== 1'b1
+                || u_checker.frames != frames_before + 1) begin
+                $display("FAIL start-while-busy: slave got %h (sent %h), master got %h (sent %h), frames %0d",
+                         slave_rx, m_tx, rx_data, s_tx, u_checker.frames - frames_before);
+                errors = errors + 1;
+            end else
+                cov_ignored_start = cov_ignored_start + 1;
+        end
+    endtask
+
+    // Corner case: assert reset halfway through a transfer. The bus must go
+    // idle at once, and the next transfer must work normally.
+    task reset_mid_transfer(input [1:0] mode);
+        begin
+            s_cpol = mode[1]; s_cpha = mode[0];
+            slave_tx = 8'h5A;
+            @(posedge clk);
+            cpol <= mode[1]; cpha <= mode[0]; tx_data <= 8'hC3; start <= 1'b1;
+            @(negedge cs_n);
+            @(posedge clk);
+            start <= 1'b0;
+            repeat (DATA_W * CLK_DIV) @(posedge clk);   // about half way
+            #1 rst_n = 1'b0;                             // asynchronous, between clock edges
+            #1;
+            if (cs_n !== 1'b1 || sclk !== 1'b0 || busy !== 1'b0 || done !== 1'b0) begin
+                $display("FAIL reset-mid-transfer: bus not idle in reset (cs_n=%b sclk=%b busy=%b done=%b)",
+                         cs_n, sclk, busy, done);
+                errors = errors + 1;
+            end
+            repeat (3) @(posedge clk);
+            #1 rst_n = 1'b1;
+            // the next normal transfer is checked by do_transfer as usual
+            do_transfer(mode, 8'h3C, 8'hA5);
+            cov_reset_mid = cov_reset_mid + 1;
+        end
+    endtask
+
+    integer i, m, p, holes;
     initial begin
         $dumpfile("build/tb_spi_master.vcd");
         $dumpvars(0, tb_spi_master);
@@ -182,17 +242,48 @@ module tb_spi_master;
         repeat (3) @(posedge clk);
         rst_n = 1;
 
+        for (m = 0; m < 4; m = m + 1)
+            for (p = 0; p < NPAT; p = p + 1)
+                cov_mode_pat[m][p] = 0;
+
         for (m = 0; m < 4; m = m + 1) begin
             do_transfer(m, 8'hA5, 8'h3C);
-            do_transfer(m, 8'hFF, 8'h00);
-            do_transfer(m, 8'h00, 8'hFF);
+            do_transfer(m, ALL1,  ALL0);
+            do_transfer(m, ALL0,  ALL1);
+            do_transfer(m, ALT,   ALTN);
+            do_transfer(m, ALTN,  ALT);
             do_transfer(m, 8'h81, 8'h7E);
         end
         // random data, random mode, back to back
         for (i = 0; i < 100; i = i + 1)
             do_transfer($random, $random, $random);
 
-        errors = errors + timing_errors;
+        // corner cases
+        start_while_busy(8'h96, 8'h69);
+        for (m = 0; m < 4; m = m + 1)
+            reset_mid_transfer(m);
+
+        // coverage report: every mode x pattern bin must be hit
+        holes = 0;
+        $display("Coverage (transfers per mode x MOSI pattern):");
+        $display("  mode   all-0  all-1  alternating  other");
+        for (m = 0; m < 4; m = m + 1) begin
+            $display("  %0d      %5d  %5d  %11d  %5d", m,
+                     cov_mode_pat[m][0], cov_mode_pat[m][1], cov_mode_pat[m][2], cov_mode_pat[m][3]);
+            for (p = 0; p < NPAT; p = p + 1)
+                if (cov_mode_pat[m][p] == 0) holes = holes + 1;
+        end
+        $display("  start ignored while busy: %0d, reset mid-transfer recovered: %0d",
+                 cov_ignored_start, cov_reset_mid);
+        if (cov_ignored_start == 0) holes = holes + 1;
+        if (cov_reset_mid != 4)     holes = holes + 1;
+        if (holes != 0) begin
+            $display("FAIL: %0d coverage holes", holes);
+            errors = errors + holes;
+        end
+
+        errors = errors + timing_errors + u_checker.errors;
+        $display("Protocol checker: %0d frames checked, %0d errors", u_checker.frames, u_checker.errors);
         $display("Transfers per mode: %0d %0d %0d %0d",
                  mode_tests[0], mode_tests[1], mode_tests[2], mode_tests[3]);
         if (errors == 0) $display("PASS: %0d transfers, 0 errors", tests);

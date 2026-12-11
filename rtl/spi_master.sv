@@ -54,10 +54,37 @@ module spi_master #(
                      S_XFER  = 2'd2,
                      S_HOLD  = 2'd3;
 
-    localparam CNT_W  = $clog2(CLK_DIV);
-    localparam WAIT_W = 8;                      // CS_SETUP/HOLD/IDLE up to 255
+    localparam CNT_W  = (CLK_DIV > 2) ? $clog2(CLK_DIV) : 1;   // never 0 bits, so the CLK_DIV check below can report
+    localparam WAIT_W = 8;                      // CS_SETUP/HOLD/IDLE up to 255 (checked below)
     localparam EDGE_W = $clog2(2 * DATA_W);
     localparam [EDGE_W-1:0] LAST_EDGE = EDGE_W'(2 * DATA_W - 1);
+
+    // ---------------- parameter checks ----------------
+    // Stop at compile time on settings the logic cannot handle. Icarus 12
+    // ignores elaboration-time $error, so each check also has a $fatal
+    // at time 0 for simulation.
+    generate
+        if (DATA_W < 2) begin : g_bad_data_w
+            $error("spi_master: DATA_W must be >= 2, got %0d", DATA_W);
+            initial $fatal(1, "spi_master: DATA_W must be >= 2, got %0d", DATA_W);
+        end
+        if (CLK_DIV < 2) begin : g_bad_clk_div
+            $error("spi_master: CLK_DIV must be >= 2, got %0d", CLK_DIV);
+            initial $fatal(1, "spi_master: CLK_DIV must be >= 2, got %0d", CLK_DIV);
+        end
+        if (CS_SETUP < 1 || CS_SETUP > 255) begin : g_bad_cs_setup
+            $error("spi_master: CS_SETUP must be 1..255, got %0d", CS_SETUP);
+            initial $fatal(1, "spi_master: CS_SETUP must be 1..255, got %0d", CS_SETUP);
+        end
+        if (CS_HOLD < 1 || CS_HOLD > 255) begin : g_bad_cs_hold
+            $error("spi_master: CS_HOLD must be 1..255, got %0d", CS_HOLD);
+            initial $fatal(1, "spi_master: CS_HOLD must be 1..255, got %0d", CS_HOLD);
+        end
+        if (CS_IDLE < 1 || CS_IDLE > 255) begin : g_bad_cs_idle
+            $error("spi_master: CS_IDLE must be 1..255, got %0d", CS_IDLE);
+            initial $fatal(1, "spi_master: CS_IDLE must be 1..255, got %0d", CS_IDLE);
+        end
+    endgenerate
 
     reg [1:0]        state;
     reg [CNT_W-1:0]  div_cnt;

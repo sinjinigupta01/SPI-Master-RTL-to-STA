@@ -15,7 +15,7 @@ reports, and closing setup and hold.
 | 1 | Spec, SPI master (mode 0), self-checking testbench, lint, CI | Done |
 | 2 | All four SPI modes (CPOL/CPHA), CS setup/hold/idle timing | Done |
 | 3 | SPI slave and master-to-slave loopback test | Done |
-| 4 | Assertions, edge-case tests, coverage summary | Planned |
+| 4 | Assertions, corner cases, coverage, parameter checks, random slave clocks | Done |
 | 5 | Yosys synthesis to the SkyWater sky130 library, gate-level simulation | Planned |
 | 6 | First STA: `create_clock`, I/O delays, reading a timing report | Planned |
 | 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Planned |
@@ -81,67 +81,105 @@ The loopback runs below include two settings that break the first two rules on
 purpose. They fail, which shows the limits are real.
 
 
-`tb/tb_spi_master.sv` connects the master to a behavioral slave that can run in
-any mode. For every transfer it checks:
-
-- the master received the word the slave sent, and the slave received the word the master sent,
-- exactly `2 * DATA_W` SCLK edges while CS was low,
-- SCLK sits at the CPOL idle level when CS falls and after `done`,
-- SCLK never changes at the same instant CS falls or rises,
-- CS setup and hold times are exactly `CS_SETUP` and `CS_HOLD` clocks,
-- CS stays high for at least `CS_IDLE` clocks between transfers.
-
-Each run does 4 directed transfers per mode (16 total) and 100 random ones in
-random modes, requested back to back. The script repeats this at six parameter
-settings, including the minimum `CLK_DIV = 2` and all CS times at 1.
+## Verification
 
 ```sh
 scripts/run_sim.sh
 ```
 
 Requires Icarus Verilog (tested with 12.0) and Verilator (tested with 5.020, used for lint only).
+The script lints both RTL files, runs every test below, and exits non-zero if
+anything fails. CI runs it on every push.
+
+### Protocol checker
+
+`tb/spi_protocol_checker.sv` watches only the four SPI wires, so both
+testbenches share it. Its assertions check that:
+
+1. SCLK and CS are never X or Z after reset,
+2. SCLK never changes in the same instant as CS,
+3. MOSI never changes in the same instant as a sample edge,
+4. MISO is driven (0 or 1) at every sample edge,
+5. each CS-low frame has exactly `2 * DATA_W` SCLK edges,
+6. SCLK is at the CPOL idle level when CS falls and rises.
+
+### Master against a model slave
+
+`tb/tb_spi_master.sv` connects the master to a behavioral slave that can run in
+any mode. For every transfer it checks data in both directions, and that the CS
+setup and hold times are exactly `CS_SETUP` and `CS_HOLD` clocks and the CS
+idle time is at least `CS_IDLE`.
+
+Each run does 6 directed transfers per mode (all zeros, all ones, both
+alternating patterns, and two mixed words), 100 random ones in random modes
+requested back to back, and these corner cases:
+
+- `start` pulsed with new data in the middle of a transfer: ignored, one frame, original data,
+- reset asserted halfway through a transfer in each mode: bus goes idle at once, and the next transfer works.
+
+The run fails if any coverage bin is empty. Coverage from the default settings:
+
+| Mode | All zeros | All ones | Alternating | Other |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 1 | 3 | 24 |
+| 1 | 1 | 1 | 3 | 25 |
+| 2 | 1 | 1 | 2 | 32 |
+| 3 | 1 | 1 | 2 | 29 |
+
+Corner cases: start ignored while busy 1 of 1, reset mid-transfer recovered 4 of 4.
+
+The script repeats this at six parameter settings:
+
+| CLK_DIV | DATA_W | CS_SETUP | CS_HOLD | CS_IDLE | Transfers | Errors |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 8 | 4 | 4 | 4 | 128 | 0 |
+| 2 | 8 | 1 | 1 | 1 | 128 | 0 |
+| 3 | 8 | 2 | 5 | 1 | 128 | 0 |
+| 5 | 8 | 7 | 3 | 9 | 128 | 0 |
+| 8 | 16 | 1 | 8 | 2 | 128 | 0 |
+| 7 | 12 | 3 | 1 | 6 | 128 | 0 |
+
+The testbench was checked by mutation. Each of these deliberate RTL bugs makes it fail:
+ignoring CPHA, CS hold one clock too long, no CS idle gap, swapped SCLK edges,
+a missing first MOSI bit, and dropping CS in the same clock as the SCLK idle change.
 
 ### Master and slave together
 
 `tb/tb_spi_loopback.sv` connects the real master to the real slave. The master
-runs at 100 MHz, and the slave runs on its own clock with an unrelated phase,
-like two chips on a board. Each run does 4 directed transfers per mode and 200
-random ones, and checks both data directions and that the slave's `rx_valid`
-pulses exactly once per transfer.
+runs at 100 MHz, and the slave runs on its own clock, like two chips on a board.
+Each run does 4 directed transfers per mode and 200 random ones, and checks both
+data directions and that the slave's `rx_valid` pulses exactly once per transfer.
 
-| CLK_DIV | Slave clock | CS_SETUP | CS_HOLD | DATA_W | Expected | Result |
+With `+seed=N`, the slave clock period is picked at random between 0.6 and 1.0
+times the listed period, and its phase at random. Each passing setting below
+also runs seeds 1 to 5.
+
+| CLK_DIV | Slave clock | CS_SETUP | CS_HOLD | DATA_W | Expected | Result (fixed clock + 5 seeds) |
 | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| 4 | 125 MHz | 4 | 4 | 8 | pass | 216 transfers, 0 errors |
-| 3 | 125 MHz | 3 | 1 | 8 | pass | 216 transfers, 0 errors |
-| 7 | 50 MHz | 7 | 1 | 8 | pass | 216 transfers, 0 errors |
-| 2 | 250 MHz | 3 | 1 | 16 | pass | 216 transfers, 0 errors |
+| 4 | 125 MHz | 4 | 4 | 8 | pass | 6 x 216 transfers, 0 errors |
+| 3 | 125 MHz | 3 | 1 | 8 | pass | 6 x 216 transfers, 0 errors |
+| 7 | 50 MHz | 7 | 1 | 8 | pass | 6 x 216 transfers, 0 errors |
+| 2 | 250 MHz | 3 | 1 | 16 | pass | 6 x 216 transfers, 0 errors |
 | 2 | 125 MHz | 4 | 4 | 8 | fail (SCLK too fast) | 105 errors |
 | 4 | 125 MHz | 2 | 4 | 8 | fail (CS setup too short) | 58 errors |
 
-| CLK_DIV | DATA_W | CS_SETUP | CS_HOLD | CS_IDLE | Transfers | Errors |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4 | 8 | 4 | 4 | 4 | 116 | 0 |
-| 2 | 8 | 1 | 1 | 1 | 116 | 0 |
-| 3 | 8 | 2 | 5 | 1 | 116 | 0 |
-| 5 | 8 | 7 | 3 | 9 | 116 | 0 |
-| 8 | 16 | 1 | 8 | 2 | 116 | 0 |
-| 7 | 12 | 3 | 1 | 6 | 116 | 0 |
+### Parameter checks
 
-The testbench was checked by mutation. Each of these deliberate RTL bugs makes it fail:
-ignoring CPHA, CS hold one clock too long, no CS idle gap, swapped SCLK edges,
-and a missing first MOSI bit.
+The master stops at compile time if `CLK_DIV < 2`, `DATA_W < 2`, or any CS time
+is outside 1 to 255 (the counters are 8 bits wide; before this check,
+`CS_SETUP = 300` silently became 44). The script builds five bad settings and
+requires each to be rejected.
 
-### Known limitations (to fix on later days)
+### Known limitations
 
 - The slave's mode inputs are assumed stable; nothing checks that they don't change mid-transfer.
 - The slave model in `tb_spi_master.sv` has zero delay, so it cannot catch timing problems on MISO.
   That is what the STA work on days 6 to 8 is for.
-- `CLK_DIV = 1` and CS times of 0 are not rejected at compile time yet (day 4).
 
 ## Layout
 
 - `rtl/` design sources: `spi_master.sv`, `spi_slave.sv`
-- `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave)
+- `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave), `spi_protocol_checker.sv` (shared bus assertions)
 - `scripts/` run scripts
 - `syn/`, `sta/` synthesis and timing (from day 5)
 - `.github/workflows/sim.yml` CI: lint and simulation on every push

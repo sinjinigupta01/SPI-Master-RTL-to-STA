@@ -39,6 +39,13 @@ module spi_slave #(
 
     localparam CNT_W = $clog2(DATA_W + 1);
 
+    generate
+        if (DATA_W < 2) begin : g_bad_data_w
+            $error("spi_slave: DATA_W must be >= 2, got %0d", DATA_W);
+            initial $fatal(1, "spi_slave: DATA_W must be >= 2, got %0d", DATA_W);
+        end
+    endgenerate
+
     // ---------------- synchronizers ----------------
     // [0] and [1] are the two synchronizer flops; [2] is the previous value
     // of [1], used only for edge detection.

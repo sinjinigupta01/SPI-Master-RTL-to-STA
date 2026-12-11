@@ -18,10 +18,34 @@ module tb_spi_loopback;
     reg m_clk = 0, s_clk = 0;
     reg rst_n = 0;
 
+    // Slave clock: by default T_SCLK with a fixed 1.3 ns offset. With
+    // +seed=N the period is picked at random between 0.6 and 1.0 x T_SCLK
+    // (always inside the slave's timing rule if T_SCLK is) and the phase at
+    // random within one period, so each seed tests new clock alignments.
+    integer seed = 0, seed0 = 0, r;
+    real    t_s, phase;
+    initial begin
+        t_s   = T_SCLK;
+        phase = 1.3;
+        if ($value$plusargs("seed=%d", seed)) begin
+            seed0 = seed;
+            // The low bits of the first few $random values barely change
+            // between small seeds (seeds 1..5 gave only two periods), so
+            // skip a few values and use middle bits.
+            repeat (4) r = $random(seed);
+            r     = $random(seed);
+            t_s   = T_SCLK * (0.6 + 0.4 * ((r >> 12) & 1023) / 1023.0);
+            r     = $random(seed);
+            phase = t_s * (((r >> 12) & 1023) / 1024.0);
+        end
+        $display("Slave clock: period %0.3f ns, phase %0.3f ns, seed %0d", t_s, phase, seed0);
+    end
+
     always #(T_MCLK/2) m_clk = ~m_clk;
     initial begin
-        #1.3;                         // unrelated phase
-        forever #(T_SCLK/2) s_clk = ~s_clk;
+        #0;                           // let the block above pick t_s first
+        #(phase);
+        forever #(t_s/2) s_clk = ~s_clk;
     end
 
     // master side
@@ -55,6 +79,11 @@ module tb_spi_loopback;
         .cpol(cpol), .cpha(cpha),
         .tx_data(s_tx), .rx_data(s_rx), .rx_valid(s_valid),
         .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso_out), .miso_oe(miso_oe)
+    );
+
+    spi_protocol_checker #(.DATA_W(DATA_W)) u_checker (
+        .rst_n(rst_n), .cpol(cpol), .cpha(cpha),
+        .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso)
     );
 
     // count slave rx_valid pulses per transfer
@@ -108,8 +137,10 @@ module tb_spi_loopback;
             do_transfer(m, 8'h81, 8'h7E);
         end
         for (i = 0; i < 200; i = i + 1)
-            do_transfer($random, $random, $random);
+            do_transfer($random(seed), $random(seed), $random(seed));
 
+        errors = errors + u_checker.errors;
+        $display("Protocol checker: %0d frames checked, %0d errors", u_checker.frames, u_checker.errors);
         if (errors == 0) $display("PASS: %0d transfers, 0 errors", tests);
         else             $display("FAILED: %0d errors in %0d transfers", errors, tests);
         $finish;
