@@ -43,6 +43,8 @@ jobs:
         run: scripts/run_sta.sh
       - name: Maximum frequency sweep
         run: scripts/fmax.sh
+      - name: Structural CDC check
+        run: scripts/run_cdc.sh
       - name: Upload logs and reports
         if: always()
         uses: actions/upload-artifact@v6

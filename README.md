@@ -20,7 +20,7 @@ reports, and closing setup and hold.
 | 6 | First STA: `create_clock`, I/O delays, reading a timing report | Done |
 | 7 | SPI interface timing: generated SCLK clock, MISO input delay, false paths | Done |
 | 8 | Timing closure: find the maximum frequency, fix a violating path, hold checks | Done |
-| 9 | Clock domain crossing: slave in the SCLK domain, synchronizers | Planned |
+| 9 | Clock domain crossing: synchronizers, reset synchronizer, structural CDC check | Done |
 | 10 | Final results, README write-up | Planned |
 
 ## Design
@@ -50,7 +50,7 @@ reports, and closing setup and hold.
 
 | Port | Dir | Meaning |
 | --- | --- | --- |
-| `clk`, `rst_n` | in | System clock, active-low asynchronous reset |
+| `clk`, `rst_n` | in | System clock, active-low reset (asserts at once, releases on a clock edge through `rtl/reset_sync.sv`) |
 | `start` | in | Request a transfer; ignored while `busy` (can be held high) |
 | `cpol`, `cpha` | in | SPI mode for this transfer, captured with `start` |
 | `tx_data` | in | Word to send |
@@ -187,8 +187,11 @@ ABC picked an `lpflow_isobufsrc` isolation cell as an ordinary gate.
 
 | Block | Cells | Flip-flops | Area (um^2) |
 | --- | ---: | ---: | ---: |
-| `spi_master` | 201 | 50 | 2192.1 |
-| `spi_slave` | 119 | 37 | 1488.9 |
+| `spi_master` | 204 | 52 | 2249.7 |
+| `spi_slave` | 124 | 39 | 1556.5 |
+
+Both include the 2-flop reset synchronizer added on day 9; its output flop is
+upsized to `dfrtp_4` because it drives every other flop (see `docs/CDC.md`).
 
 Full cell lists: `syn/reports/`.
 
@@ -220,8 +223,11 @@ the user-side ports.
 
 | Block | Clock | Setup WNS | Hold WNS | Worst setup path |
 | --- | --- | ---: | ---: | --- |
-| `spi_master` | 100 MHz | 4.490 ns | 0.355 ns | `cpha` input to the `mosi` flop |
-| `spi_slave` | 125 MHz | 2.531 ns | 0.247 ns | `cpol` input through edge detection to `rx_data` |
+| `spi_master` | 100 MHz | 4.490 ns | 0.227 ns | `cpha` input to the `mosi` flop |
+| `spi_slave` | 125 MHz | 2.061 ns | 0.168 ns | `cpol` input through edge detection to `rx_data` |
+
+The worst hold slack in both blocks is now a *removal* check: the
+synchronized reset releasing relative to the clock edge (day 9).
 
 ### Maximum frequency and timing closure
 
@@ -235,8 +241,15 @@ pre-layout:
 | `spi_master` | flop to flop | 2.31 ns | 433 MHz |
 | `spi_master` | user I/O | 2.52 ns | 397 MHz |
 | `spi_master` | SPI pins | 4.41 ns | 227 MHz (SCLK 28 MHz) |
-| `spi_slave` | flop to flop | 2.70 ns | 371 MHz |
-| `spi_slave` | user I/O | 3.78 ns | 264 MHz |
+| `spi_slave` | flop to flop | 3.17 ns | 316 MHz |
+| `spi_slave` | user I/O | 4.57 ns | 219 MHz |
+
+The slave's numbers dropped on day 9 (from 371 and 264 MHz) although its
+logic did not change: adding the reset synchronizer changed the netlist ABC
+started from, and it mapped the slave's `sample` signal to an `a21oi_1` that
+drives 15 loads with a 0.9 ns slew. Synthesis results move like this between
+runs of a design that is "the same"; a placement tool would resize or buffer
+that gate. The slave still has 2.5 times margin at its 125 MHz target.
 
 The master's flop-to-flop fmax started at 349 MHz (2.86 ns). The critical path
 compared the 8-bit `wait_cnt` with `CS_SETUP` and then steered every shift
@@ -255,10 +268,11 @@ must cover the slave's 17 ns MISO delay, so `clk` cannot go above 227 MHz with
 ### Hold and on-chip variation
 
 Hold slack does not depend on the clock period. The tightest flop-to-flop hold
-paths are the ones with no logic between flops: the master's receive shift
-register (0.396 ns) and the slave's CS synchronizer (0.271 ns). With 0.10 ns of
-hold uncertainty already included, the design tolerates about 0.37 ns of extra
-clock skew before any hold check fails. This is the number clock-tree synthesis
+paths are the ones with no logic between flops: the synchronizer flop pairs
+(0.271 ns in the master's reset synchronizer, 0.231 ns in the slave's CS
+synchronizer). With 0.10 ns of hold uncertainty already included, the design
+tolerates about 0.23 ns of extra clock skew on those pairs before a hold check
+fails. This is the number clock-tree synthesis
 would have to respect.
 
 Only the typical-corner Liberty file is available pre-built, so slow and fast
@@ -267,8 +281,8 @@ early paths 10% faster. Both blocks still pass:
 
 | Block | Setup WNS (OCV) | Hold WNS (OCV) |
 | --- | ---: | ---: |
-| `spi_master` | 4.379 ns | 0.310 ns |
-| `spi_slave` | 2.339 ns | 0.201 ns |
+| `spi_master` | 4.379 ns | 0.146 ns |
+| `spi_slave` | 1.821 ns | 0.097 ns |
 
 ### SPI interface timing (master)
 
@@ -305,11 +319,32 @@ synchronizers, so they are false paths. `sta/constraints/spi_slave.waivers`
 records that the three first-stage synchronizer flops are expected to be
 unconstrained. Full reports: `sta/reports/`.
 
+## Clock domain crossings
+
+`docs/CDC.md` lists every crossing and why it is safe. In short: the slave's
+SCLK, CS and MOSI each go through a two-flop synchronizer; both blocks release
+reset through `rtl/reset_sync.sv` (asynchronous assert, synchronous
+deassert); and the master's MISO is not a crossing at all, because it comes
+back relative to the SCLK the master generates and is timed by STA.
+
+Because STA cuts the asynchronous paths with false paths, it cannot prove the
+synchronizers are wired correctly. `scripts/run_cdc.sh` checks that on the gate
+netlist: each asynchronous input drives exactly one flop, that flop drives only
+the second stage, and the raw `rst_n` reaches only the reset synchronizer.
+Results: `sta/reports/*_cdc.rpt`.
+
+Adding the reset synchronizer made STA find two real problems, both fixed:
+the synchronized reset net broke max slew and max capacitance (one `dfrtp_1`
+driving 52 flops; now `dfrtp_4`), and the slave's old `rst_n` removal check
+against an invented input delay failed by 15 ps (now a false path, since the
+synchronizer handles release).
+
 ## Layout
 
-- `rtl/` design sources: `spi_master.sv`, `spi_slave.sv`
+- `rtl/` design sources: `spi_master.sv`, `spi_slave.sv`, `reset_sync.sv`
+- `docs/CDC.md` clock domain crossing notes
 - `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave), `spi_protocol_checker.sv` (shared bus assertions)
 - `syn/reports/` synthesis cell and area reports
 - `sta/constraints/` SDC files and waivers, `sta/run_sta.tcl`, `sta/reports/` timing reports
-- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`, `fmax.sh`
-- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis, gate-level simulation and STA on every push
+- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`, `fmax.sh`, `run_cdc.sh`
+- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis, gate-level simulation STA and the CDC check on every push

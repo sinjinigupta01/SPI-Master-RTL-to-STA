@@ -48,6 +48,10 @@ module spi_master #(
     input  wire              miso,
     output reg               cs_n
 );
+    // Internal reset: asserts as soon as rst_n falls, releases in step with clk.
+    wire rst_n_s;
+    reset_sync u_reset_sync (.clk(clk), .rst_n_in(rst_n), .rst_n_out(rst_n_s));
+
 
     localparam [1:0] S_IDLE  = 2'd0,
                      S_SETUP = 2'd1,
@@ -112,8 +116,8 @@ module spi_master #(
     wire leading     = ~edge_cnt[0];
     wire sample_edge = leading ^ cpha_q;   // cpha 0: leading, cpha 1: trailing
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always @(posedge clk or negedge rst_n_s) begin
+        if (!rst_n_s) begin
             state    <= S_IDLE;
             div_cnt  <= 0;
             wait_cnt <= 0;

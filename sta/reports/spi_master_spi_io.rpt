@@ -6,21 +6,21 @@ Path Type: min
 
    Delay     Time   Description
 -----------------------------------------------------------
-   0.000    0.000   clock clk (rise edge)
-   0.000    0.000   clock network delay (ideal)
-   0.000    0.000 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
-   0.462    0.462 v mosi_sky130_fd_sc_hd__dfrtp_1_Q/Q (sky130_fd_sc_hd__dfrtp_1)
-   0.000    0.462 v mosi (out)
-            0.462   data arrival time
+  40.000   40.000   clock clk (rise edge)
+   0.000   40.000   clock network delay (ideal)
+   0.000   40.000 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
+   0.462   40.462 v mosi_sky130_fd_sc_hd__dfrtp_1_Q/Q (sky130_fd_sc_hd__dfrtp_1)
+   0.000   40.462 v mosi (out)
+           40.462   data arrival time
 
- -40.000  -40.000   clock sclk (rise edge)
-   0.000  -40.000   clock network delay (propagated)
-   0.000  -40.000   clock reconvergence pessimism
-   5.000  -35.000   output external delay
-          -35.000   data required time
+   0.000    0.000   clock sclk (fall edge)
+   0.000    0.000   clock network delay (propagated)
+   0.000    0.000   clock reconvergence pessimism
+   5.000    5.000   output external delay
+            5.000   data required time
 -----------------------------------------------------------
-          -35.000   data required time
-           -0.462   data arrival time
+            5.000   data required time
+          -40.462   data arrival time
 -----------------------------------------------------------
            35.462   slack (MET)
 
@@ -33,21 +33,21 @@ Path Type: max
 
    Delay     Time   Description
 -----------------------------------------------------------
-  70.000   70.000   clock clk (rise edge)
-   0.000   70.000   clock network delay (ideal)
-   0.000   70.000 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
-   0.462   70.462 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/Q (sky130_fd_sc_hd__dfrtp_1)
-   0.000   70.462 ^ mosi (out)
-           70.462   data arrival time
+  30.000   30.000   clock clk (rise edge)
+   0.000   30.000   clock network delay (ideal)
+   0.000   30.000 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/CLK (sky130_fd_sc_hd__dfrtp_1)
+   0.462   30.462 ^ mosi_sky130_fd_sc_hd__dfrtp_1_Q/Q (sky130_fd_sc_hd__dfrtp_1)
+   0.000   30.462 ^ mosi (out)
+           30.462   data arrival time
 
- 110.000  110.000   clock sclk (rise edge)
-   0.000  110.000   clock network delay (propagated)
-   0.000  110.000   clock reconvergence pessimism
-  -6.000  104.000   output external delay
-          104.000   data required time
+  70.000   70.000   clock sclk (fall edge)
+   0.000   70.000   clock network delay (propagated)
+   0.000   70.000   clock reconvergence pessimism
+  -6.000   64.000   output external delay
+           64.000   data required time
 -----------------------------------------------------------
-          104.000   data required time
-          -70.462   data arrival time
+           64.000   data required time
+          -30.462   data arrival time
 -----------------------------------------------------------
            33.538   slack (MET)
 
@@ -60,21 +60,21 @@ Path Type: min
 
    Delay     Time   Description
 -----------------------------------------------------------
-  40.000   40.000   clock clk (rise edge)
-   0.000   40.000   clock network delay (ideal)
-   0.000   40.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
-   0.417   40.417 v cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
-   0.000   40.417 v cs_n (out)
-           40.417   data arrival time
+   0.000    0.000   clock clk (rise edge)
+   0.000    0.000   clock network delay (ideal)
+   0.000    0.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
+   0.417    0.417 v cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
+   0.000    0.417 v cs_n (out)
+            0.417   data arrival time
 
-   0.000    0.000   clock sclk (fall edge)
-   0.000    0.000   clock network delay (propagated)
-   0.000    0.000   clock reconvergence pessimism
-   5.000    5.000   output external delay
-            5.000   data required time
+ -40.000  -40.000   clock sclk (rise edge)
+   0.000  -40.000   clock network delay (propagated)
+   0.000  -40.000   clock reconvergence pessimism
+   5.000  -35.000   output external delay
+          -35.000   data required time
 -----------------------------------------------------------
-            5.000   data required time
-          -40.417   data arrival time
+          -35.000   data required time
+           -0.417   data arrival time
 -----------------------------------------------------------
            35.417   slack (MET)
 
@@ -87,21 +87,21 @@ Path Type: max
 
    Delay     Time   Description
 -----------------------------------------------------------
-  30.000   30.000   clock clk (rise edge)
-   0.000   30.000   clock network delay (ideal)
-   0.000   30.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
-   0.600   30.600 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
-   0.000   30.600 ^ cs_n (out)
-           30.600   data arrival time
+  70.000   70.000   clock clk (rise edge)
+   0.000   70.000   clock network delay (ideal)
+   0.000   70.000 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/CLK (sky130_fd_sc_hd__dfstp_2)
+   0.600   70.600 ^ cs_n_sky130_fd_sc_hd__dfstp_2_Q/Q (sky130_fd_sc_hd__dfstp_2)
+   0.000   70.600 ^ cs_n (out)
+           70.600   data arrival time
 
-  70.000   70.000   clock sclk (fall edge)
-   0.000   70.000   clock network delay (propagated)
-   0.000   70.000   clock reconvergence pessimism
-  -6.000   64.000   output external delay
-           64.000   data required time
+ 110.000  110.000   clock sclk (rise edge)
+   0.000  110.000   clock network delay (propagated)
+   0.000  110.000   clock reconvergence pessimism
+  -6.000  104.000   output external delay
+          104.000   data required time
 -----------------------------------------------------------
-           64.000   data required time
-          -30.600   data arrival time
+          104.000   data required time
+          -70.600   data arrival time
 -----------------------------------------------------------
            33.400   slack (MET)
 

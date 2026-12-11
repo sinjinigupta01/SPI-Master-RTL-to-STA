@@ -36,6 +36,10 @@ module spi_slave #(
     output reg               miso,
     output wire              miso_oe    // drive MISO only while selected
 );
+    // Internal reset: asserts as soon as rst_n falls, releases in step with clk.
+    wire rst_n_s;
+    reset_sync u_reset_sync (.clk(clk), .rst_n_in(rst_n), .rst_n_out(rst_n_s));
+
 
     localparam CNT_W = $clog2(DATA_W + 1);
 
@@ -53,8 +57,8 @@ module spi_slave #(
     reg [2:0] cs_s;
     reg [1:0] mosi_s;
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always @(posedge clk or negedge rst_n_s) begin
+        if (!rst_n_s) begin
             sclk_s <= 3'b000;
             cs_s   <= 3'b111;
             mosi_s <= 2'b00;
@@ -87,8 +91,8 @@ module spi_slave #(
     /* verilator lint_on UNUSEDSIGNAL */
     reg [CNT_W-1:0]  bit_cnt;
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always @(posedge clk or negedge rst_n_s) begin
+        if (!rst_n_s) begin
             tx_shift <= 0;
             rx_shift <= 0;
             rx_data  <= 0;

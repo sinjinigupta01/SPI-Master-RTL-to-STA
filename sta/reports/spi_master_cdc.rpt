@@ -1,0 +1,4 @@
+CDC structural check: spi_master
+  ok   R3 rst_n -> 2 async pins, all inside u_reset_sync
+  ok   R4 reset sync stage 1 -> u_reset_sync.rst_n_out_sky130_fd_sc_hd__dfrtp_4_Q/D only
+CDC_RESULT 0

@@ -23,10 +23,15 @@ set_output_delay -clock clk -max [expr {0.4 * $CLK_PERIOD}] $user_out
 set_output_delay -clock clk -min 0.0 $user_out
 
 # ---------------- reset ----------------
-# Asynchronous reset. Constrained like an input so STA checks recovery and
-# removal at the flops (the reset version of setup and hold).
-set_input_delay -clock clk -max [expr {0.4 * $CLK_PERIOD}] [get_ports rst_n]
-set_input_delay -clock clk -min 0.5 [get_ports rst_n]
+# Day 9: rst_n now goes only into the reset synchronizer (rtl/reset_sync.sv),
+# which clears its two flops at once (asynchronous assert) and lets the
+# release ripple through them on clk edges (synchronous deassert). So the
+# raw pin has no timing relation to clk worth checking: give it a zero delay
+# so check_setup sees it as constrained, then cut its paths. The synchronized
+# reset that fans out to the rest of the block IS still timed: STA checks
+# recovery/removal from the synchronizer's output flop to every other flop.
+set_input_delay -clock clk 0 [get_ports rst_n]
+set_false_path -from [get_ports rst_n]
 
 # ---------------- SPI pins ----------------
 # The slave chip does not see clk. It sees SCLK, and its datasheet gives

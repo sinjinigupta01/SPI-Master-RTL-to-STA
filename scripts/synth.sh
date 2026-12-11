@@ -13,7 +13,7 @@ mkdir -p build/syn syn/reports
 for top in spi_master spi_slave; do
     cat > "build/syn/$top.ys" <<YS
 read_liberty -lib $LIB
-read_verilog -sv rtl/$top.sv
+read_verilog -sv rtl/reset_sync.sv rtl/$top.sv
 hierarchy -check -top $top
 synth -top $top -flatten
 # flip-flops first, then combinational logic, both from the Liberty file
@@ -25,6 +25,13 @@ hilomap -singleton -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__c
 setundef -zero
 splitnets
 opt_clean -purge
+# Day 9 ECO: the synchronized reset (rst_n_s) fans out to every flop in the
+# block. ABC does not buffer high-fanout nets, so the dfrtp_1 that drives it
+# failed max slew/max capacitance in STA. Upsize that one flop to the x4
+# drive-strength version (same function and pins). In a full flow a
+# placement tool would build a buffer tree here instead.
+chtype -set sky130_fd_sc_hd__dfrtp_4 w:u_reset_sync.rst_n_out %ci1:+[Q] t:sky130_fd_sc_hd__dfrtp_1 %i
+select -assert-count 1 t:sky130_fd_sc_hd__dfrtp_4
 # give flops and gates names based on the signals they drive, so timing
 # reports say "sclk_reg" style names instead of _329_
 autoname

@@ -1,16 +1,16 @@
 
-14. Printing statistics.
+15. Printing statistics.
 
 === spi_master ===
 
-   Number of wires:                201
-   Number of wire bits:            215
-   Number of public wires:         201
-   Number of public wire bits:     215
+   Number of wires:                204
+   Number of wire bits:            218
+   Number of public wires:         204
+   Number of public wire bits:     218
    Number of memories:               0
    Number of memory bits:            0
    Number of processes:              0
-   Number of cells:                201
+   Number of cells:                204
      sky130_fd_sc_hd__a21boi_0       1
      sky130_fd_sc_hd__a21o_1         3
      sky130_fd_sc_hd__a21oi_1       19
@@ -25,7 +25,9 @@
      sky130_fd_sc_hd__and3_1         1
      sky130_fd_sc_hd__and4_1         1
      sky130_fd_sc_hd__clkinv_1       4
-     sky130_fd_sc_hd__dfrtp_1       48
+     sky130_fd_sc_hd__conb_1         1
+     sky130_fd_sc_hd__dfrtp_1       49
+     sky130_fd_sc_hd__dfrtp_4        1
      sky130_fd_sc_hd__dfstp_2        2
      sky130_fd_sc_hd__mux2_1        17
      sky130_fd_sc_hd__mux2i_1        1
@@ -49,5 +51,5 @@
      sky130_fd_sc_hd__xnor2_1        1
      sky130_fd_sc_hd__xor2_1         1
 
-   Chip area for module '\spi_master': 2192.102400
+   Chip area for module '\spi_master': 2249.657600
 
