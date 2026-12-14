@@ -45,6 +45,8 @@ jobs:
         run: scripts/fmax.sh
       - name: Structural CDC check
         run: scripts/run_cdc.sh
+      - name: Spec sweep (master at 11 settings)
+        run: scripts/sweep.sh
       - name: Upload logs and reports
         if: always()
         uses: actions/upload-artifact@v6

@@ -41,6 +41,7 @@ scripts/build_opensta.sh    # OpenSTA from source -> tools/bin/sta (once; build 
 scripts/run_sta.sh          # STA -> sta/reports/
 scripts/fmax.sh             # maximum frequency sweep
 scripts/run_cdc.sh          # structural CDC check
+scripts/sweep.sh            # spec sweep: 11 master settings through the whole flow
 ```
 
 ## Status
@@ -354,6 +355,60 @@ synchronizers, so they are false paths. `sta/constraints/spi_slave.waivers`
 records that the three first-stage synchronizer flops are expected to be
 unconstrained. Full reports: `sta/reports/`.
 
+## Spec sweep
+
+`scripts/sweep.sh` rebuilds the master at 11 settings and runs the whole flow on
+each one: RTL simulation (all four SPI modes, since CPOL/CPHA are chosen per
+transfer), synthesis, gate-level simulation, STA at the target clock and an
+fmax search. Full table with every column: `sta/reports/sweep.md`.
+
+| Setting | clk / SCLK (MHz) | Sims | Cells | Area (um^2) | SPI pin setup slack | STA | fmax flop-flop | Fastest clk the SPI pins allow (SCLK) |
+| --- | ---: | --- | ---: | ---: | ---: | --- | ---: | ---: |
+| base: `CLK_DIV`=4, 8 bits | 100 / 12.5 | pass | 204 | 2250 | 22.36 ns | pass | 433 MHz | 227 MHz (28.3) |
+| `CLK_DIV`=2 | 100 / 25 | pass | 200 | 2201 | 2.36 ns | pass | 428 MHz | 113 MHz (28.3) |
+| `CLK_DIV`=8 | 100 / 6.25 | pass | 212 | 2291 | 62.36 ns | pass | 374 MHz | 453 MHz (28.3) |
+| `DATA_W`=16 | 100 / 12.5 | pass | 316 | 3242 | 22.36 ns | **fail (max slew)** | 370 MHz | 227 MHz (28.3) |
+| `DATA_W`=32 | 100 / 12.5 | pass | 432 | 5340 | 22.36 ns | **fail (max slew)** | 270 MHz | 227 MHz (28.3) |
+| `DATA_W`=16, ABC buffering | 100 / 12.5 | pass | 396 | 3361 | 22.50 ns | pass | 404 MHz | 228 MHz (28.6) |
+| `DATA_W`=32, ABC buffering | 100 / 12.5 | pass | 638 | 5443 | 22.50 ns | pass | 365 MHz | 228 MHz (28.6) |
+| CS times 1/1/1 | 100 / 12.5 | pass | 211 | 2277 | 22.36 ns | pass | 396 MHz | 227 MHz (28.3) |
+| CS times 32/32/32 | 100 / 12.5 | pass | 206 | 2247 | 22.36 ns | pass | 410 MHz | 227 MHz (28.3) |
+| base at 200 MHz | 200 / 25 | pass | 204 | 2250 | 2.36 ns | pass | 433 MHz | 227 MHz (28.3) |
+| `CLK_DIV`=2 at 200 MHz | 200 / 50 | pass | 200 | 2201 | **-7.64 ns** | **fail (MISO)** | 428 MHz | 113 MHz (28.3) |
+
+What the sweep shows:
+
+- **The SPI pins, not the logic, set the speed limit, and the limit is in
+  SCLK.** Every setting tops out at about 28 MHz SCLK. Half an SCLK period has
+  to cover the round trip to the slave and back (17 ns of board and slave
+  delay in the SDC), whatever `CLK_DIV` is. `CLK_DIV` only decides which
+  `clk` frequency reaches that SCLK: 113, 227 or 453 MHz for `CLK_DIV` 2, 4 and 8.
+- **Simulation passes where timing fails.** `CLK_DIV`=2 at 200 MHz (SCLK 50 MHz)
+  passes RTL and gate-level simulation, because the testbench's slave model
+  answers instantly. STA shows MISO arriving 7.6 ns too late for a real
+  slave chip. Running the same divider at 100 MHz, or `CLK_DIV`=4 at 200 MHz,
+  gives SCLK 25 MHz and passes.
+- **Wider words broke a design rule, not setup.** At `DATA_W` 16 and 32 one
+  gate drives the load enable of every transmit shift-register bit, and its
+  output rises too slowly (1.64 ns against the 1.50 ns max slew limit). Setup
+  still passed. Yosys' default ABC script never buffers, so `synth.sh` gained an
+  `ABC_BUFFER=1` option that splits nets with more than 8 loads and resizes
+  gates. That fixed the violations for 2 to 4% more area, and at 32 bits
+  it also raised fmax from 270 to 365 MHz. The default 8-bit build doesn't
+  need it, so the main flow leaves it off.
+- **Area grows about 130 um^2 per data bit** (2250, 3242 and 5340 um^2 for 8, 16 and
+  32 bits): the transmit and receive shift registers plus `rx_data`.
+- **CS timing settings cost almost nothing.** The CS counter is 8 bits wide
+  whatever the setting, so area moves by about 1%.
+- **Small fmax differences are synthesis noise.** The CS-time settings and
+  `CLK_DIV`=8 are nearly the same logic, yet their flop-to-flop fmax ranges
+  from 374 to 433 MHz, because ABC maps slightly different input differently.
+  Even passing the default parameter values explicitly changed the netlist
+  (208 cells instead of 204), so the sweep passes only the values that
+  differ from the defaults. Differences under about 15% here say nothing about the design.
+- **Hold doesn't depend on the clock.** Base at 100 and 200 MHz has the same
+  0.227 ns hold slack.
+
 ## Clock domain crossings
 
 `docs/CDC.md` lists every crossing and why it is safe. In short: the slave's
@@ -398,5 +453,5 @@ out of scope:
 - `tb/` testbenches: `tb_spi_master.sv` (master vs model slave), `tb_spi_loopback.sv` (master + slave), `spi_protocol_checker.sv` (shared bus assertions)
 - `syn/reports/` synthesis cell and area reports
 - `sta/constraints/` SDC files and waivers, `sta/run_sta.tcl`, `sta/reports/` timing reports
-- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`, `fmax.sh`, `run_cdc.sh`
-- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis, gate-level simulation, STA and the CDC check on every push
+- `scripts/` `run_sim.sh` (RTL), `get_pdk.sh`, `synth.sh`, `run_gls.sh`, `build_opensta.sh`, `run_sta.sh`, `fmax.sh`, `run_cdc.sh`, `sweep.sh`
+- `.github/workflows/sim.yml` CI: lint, RTL simulation, synthesis, gate-level simulation, STA, the CDC check and the spec sweep on every push

@@ -5,6 +5,7 @@ read_verilog $::env(NETLIST)
 link_design $::env(TOP)
 # Optional clock period override (used by the fmax sweep)
 if {[info exists ::env(CLK_PERIOD)]} { set CLK_PERIOD $::env(CLK_PERIOD) }
+if {[info exists ::env(CLK_DIV)]} { set CLK_DIV $::env(CLK_DIV) }   ;# SPI divider, for the SDC
 read_sdc $::env(SDC)
 
 set out $::env(OUT)

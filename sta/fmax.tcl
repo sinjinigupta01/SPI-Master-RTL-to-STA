@@ -7,6 +7,7 @@ read_liberty $::env(LIB)
 read_verilog $::env(NETLIST)
 link_design $::env(TOP)
 set CLK_PERIOD $::env(CLK_PERIOD)
+if {[info exists ::env(CLK_DIV)]} { set CLK_DIV $::env(CLK_DIV) }   ;# SPI divider, for the SDC
 read_sdc $::env(SDC)
 set_wire_load_model -name "Small"
 

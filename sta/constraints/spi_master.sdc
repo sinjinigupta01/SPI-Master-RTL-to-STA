@@ -39,8 +39,9 @@ set_false_path -from [get_ports rst_n]
 # MISO relative to SCLK. So SCLK is described as a clock the block generates.
 #
 # SCLK comes from a flip-flop clocked by clk that toggles every CLK_DIV clocks,
-# so it is clk divided by 2 * CLK_DIV.  Keep CLK_DIV in step with the RTL.
-set CLK_DIV 4
+# so it is clk divided by 2 * CLK_DIV.  Keep CLK_DIV in step with the RTL
+# (the default here; scripts/sweep.sh sets it to match each variation).
+if {![info exists CLK_DIV]} { set CLK_DIV 4 }
 create_generated_clock -name sclk -source [get_ports clk] \
     -divide_by [expr {2 * $CLK_DIV}] [get_ports sclk]
 # Include the real delay from clk through the SCLK flop to the pin.
