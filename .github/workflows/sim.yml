@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - name: Test Perl report parser against committed fixtures
+        run: prove tests/spi_report.t
       - name: Install Icarus Verilog, Verilator and Yosys
         run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys
       - name: Lint and RTL simulation
@@ -47,6 +49,8 @@ jobs:
         run: scripts/run_cdc.sh
       - name: Spec sweep (master at 11 settings)
         run: scripts/sweep.sh
+      - name: Report timing and simulation results
+        run: perl scripts/spi_report.pl --rtl --gls
       - name: Injected bugs (each must be caught)
         run: scripts/inject_bugs.py
       - name: Upload logs and reports
@@ -55,6 +59,7 @@ jobs:
         with:
           name: spi-flow
           path: |
+            build/perl/
             build/*.log
             build/gls/*.log
             build/syn/*.v

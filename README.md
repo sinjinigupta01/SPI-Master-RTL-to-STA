@@ -45,6 +45,43 @@ scripts/sweep.sh            # spec sweep: 11 master settings through the whole f
 scripts/inject_bugs.py      # plant 21 bugs one at a time, check that each is caught
 ```
 
+## Perl timing and regression report
+
+Run from the repository root with Perl 5 and its core modules. No PDK or
+simulator is needed to analyze the committed reports.
+
+```sh
+perl scripts/spi_report.pl                 # committed OpenSTA, Yosys and sweep reports
+prove tests/spi_report.t                   # isolated regression fixtures
+perl scripts/spi_report.pl --rtl           # after scripts/run_sim.sh
+perl scripts/spi_report.pl --rtl --gls     # after both RTL and gate simulation
+```
+
+Open `build/perl/index.html` or use the adjacent CSV files. GitHub Actions
+includes this directory in the `spi-flow` artifact after the reporting step.
+
+| Output | Contents |
+| --- | --- |
+| designs.csv | Cells, flops, area, nominal and OCV setup and hold slack, nominal setup TNS and waived findings |
+| sweep.csv | Simulation and STA results across 11 master configurations, with slack changes relative to base |
+| runs.csv | Outcome and first diagnostic for each requested log. Empty except for headers when neither log option is selected. |
+
+The default warning margin is 0.10 ns. For example, the slave's OCV hold
+slack of +0.097 ns passes timing and triggers a warning. Use `--warn-ns 0.05`
+to change the review threshold. Negative design slack, negative setup TNS,
+unwaived findings, missing required inputs and unexpected outcomes cause a
+nonzero exit. The comparison uses the existing sweep STA status, which also
+includes design rule failures. A passing RTL simulation alone cannot establish
+that a design meets its timing constraints.
+
+The stressed w16, w32 and div2_5 rows expect STA failure. The RTL option
+checks 37 positive runs and three intentional loopback data mismatches
+(XFAIL). The GLS option checks four additional logs. Unexpected passes also
+require review. Update the expected cases in the [Perl script](scripts/spi_report.pl)
+when changing the configuration matrix. The tests use the committed reports
+as reference fixtures and synthetic GLS logs. Run them before regenerating
+the reports if changing the synthesis toolchain.
+
 ## Status
 
 | Day | Topic | Status |
