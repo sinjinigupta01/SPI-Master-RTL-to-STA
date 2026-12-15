@@ -28,7 +28,8 @@ module spi_master #(
     parameter CLK_DIV  = 4,     // system clocks per half SCLK period, >= 2
     parameter CS_SETUP = 4,
     parameter CS_HOLD  = 4,
-    parameter CS_IDLE  = 4
+    parameter CS_IDLE  = 4,
+    parameter RX_INDEXED = 0    // 1 writes just the sampled bit, MSB first
 ) (
     input  wire              clk,
     input  wire              rst_n,
@@ -205,9 +206,14 @@ module spi_master #(
                 div_cnt  <= 0;
                 edge_cnt <= edge_cnt + 1'b1;
 
-                if (sample_edge)
-                    rx_shift <= {rx_shift[DATA_W-2:0], miso};
-                else if (!(cpha_q == 1'b0 && edge_cnt == LAST_EDGE)) begin
+                if (sample_edge) begin
+                    // Both edges of bit i share the same upper counter bits.
+                    // All positions are overwritten before rx_data is committed.
+                    if (RX_INDEXED != 0)
+                        rx_shift[DATA_W-1-(32'(edge_cnt) >> 1)] <= miso;
+                    else
+                        rx_shift <= {rx_shift[DATA_W-2:0], miso};
+                end else if (!(cpha_q == 1'b0 && edge_cnt == LAST_EDGE)) begin
                     // shift edge; with cpha 0 the last trailing edge has nothing left to send
                     mosi     <= tx_shift[DATA_W-1];
                     tx_shift <= tx_shift << 1;

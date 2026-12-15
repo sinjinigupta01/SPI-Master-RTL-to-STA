@@ -8,6 +8,8 @@ The goal of this project is the part of the flow that comes *after* the RTL
 simulates: writing timing constraints for a real serial interface, reading timing
 reports, and closing setup and hold.
 
+[RX switching activity experiment](docs/rx_activity.md) — optional indexed writes reduced receive register bit transitions by 84.69% across 1,024 loopback transfers in four modes.
+
 ## Results at a glance
 
 All numbers: SkyWater sky130 `hd` cells, typical corner (25 C, 1.80 V),
