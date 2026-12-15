@@ -63,7 +63,40 @@ BUGS = [
      [("tb/tb_spi_master.sv", "if (rx_data !== s_tx) begin", "if (rx_data !== rx_data) begin"),
       ("rtl/spi_master.sv", "rx_shift <= {rx_shift[DATA_W-2:0], miso};",
        "rx_shift <= {miso, rx_shift[DATA_W-1:1]};")]),
+    # ---- round 2: classic interview topics ----
+    ("B11", "RTL reset sync", "Blocking assignments in a clocked block collapse the 2-flop synchronizer to 1 flop",
+     [("rtl/reset_sync.sv", "else           sync <= {sync[0], 1'b1};",
+       "else begin sync[0] = 1'b1; sync[1] = sync[0]; end")]),
+    ("B12", "RTL master", "Latch: combinational block with an if and no else",
+     [("rtl/spi_master.sv", "    wire sample_edge = leading ^ cpha_q;",
+       "    reg sample_edge;\n    always @* begin\n        if (do_edge) sample_edge = leading ^ cpha_q;\n    end\n    //")]),
+    ("B13", "RTL master", "No reset on the receive shift register (harmless: every bit is overwritten)",
+     [("rtl/spi_master.sv", "            rx_shift <= 0;\n", "")]),
+    ("B14", "RTL slave", "MOSI used without its synchronizer",
+     [("rtl/spi_slave.sv", "rx_shift <= {rx_shift[DATA_W-2:0], mosi_s[1]};",
+       "rx_shift <= {rx_shift[DATA_W-2:0], mosi};"),
+      ("rtl/spi_slave.sv", "rx_data  <= {rx_shift[DATA_W-2:0], mosi_s[1]};",
+       "rx_data  <= {rx_shift[DATA_W-2:0], mosi};")]),
+    ("B15", "RTL master", "Off by one: frame ends one SCLK edge early",
+     [("rtl/spi_master.sv", "EDGE_W'(2 * DATA_W - 1)", "EDGE_W'(2 * DATA_W - 2)")]),
+    ("B16", "RTL slave", "CPHA edge mix-up: slave samples on the wrong edge",
+     [("rtl/spi_slave.sv", "wire sample    = ~cs_s[2] & (cpha ? trailing : leading);",
+       "wire sample    = ~cs_s[2] & (cpha ? leading : trailing);")]),
+    ("B17", "SDC", "Hold multicycle on MOSI/CS set to the setup value",
+     [("sta/constraints/spi_master.sdc", "set_multicycle_path -hold  -start $mcp_hold  -to $spi_out",
+       "set_multicycle_path -hold  -start $mcp_setup -to $spi_out")]),
+    ("B18", "SDC", "Generated clock divides by CLK_DIV instead of 2 x CLK_DIV",
+     [("sta/constraints/spi_master.sdc", "-divide_by [expr {2 * $CLK_DIV}]", "-divide_by [expr {$CLK_DIV}]")]),
+    ("B19", "RTL master", "Incomplete sensitivity list (simulation/synthesis mismatch)",
+     [("rtl/spi_master.sv", "    wire sample_edge = leading ^ cpha_q;",
+       "    reg sample_edge;\n    always @(leading) sample_edge = leading ^ cpha_q;\n    //")]),
+    ("B20", "RTL master", "No reset on in_gap: X-optimism hides it in RTL simulation",
+     [("rtl/spi_master.sv", "            in_gap   <= 1'b0;\n", "")]),
 ]
+
+# Planted changes that are expected to pass every check because they are not
+# real bugs: here, to show that not every flop needs a reset.
+BENIGN = {"B13"}
 
 CHECKS = ["Lint", "Master sim", "Loopback sim", "Synthesis", "Gate sim", "STA", "CDC check"]
 
@@ -145,7 +178,11 @@ def main():
             if caught:
                 sys.exit("control run failed some checks: fix the flow before injecting bugs")
             continue
-        if not caught:
+        if bid in BENIGN:
+            if caught:
+                escapes.append(bid + " (harmless change was flagged)")
+            what += " *(not a bug: expected to pass)*"
+        elif not caught:
             escapes.append(bid)
         rows.append(f"| {bid} | {where} | {what} | " + " | ".join(mark(res.get(c)) for c in CHECKS) + " |")
     with open(OUT, "w") as f:

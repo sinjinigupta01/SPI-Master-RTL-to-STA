@@ -42,7 +42,7 @@ scripts/run_sta.sh          # STA -> sta/reports/
 scripts/fmax.sh             # maximum frequency sweep
 scripts/run_cdc.sh          # structural CDC check
 scripts/sweep.sh            # spec sweep: 11 master settings through the whole flow
-scripts/inject_bugs.py      # plant 11 bugs one at a time, check that each is caught
+scripts/inject_bugs.py      # plant 21 bugs one at a time, check that each is caught
 ```
 
 ## Status
@@ -257,7 +257,7 @@ synthesized netlists with the constraints in `sta/constraints/`. It fails if
 any setup, hold, recovery or removal check fails, if a slew, capacitance or
 fanout limit is broken, or if `check_setup` finds an unconstrained port or
 endpoint that is not explicitly waived, or if the constraints disagree with the
-spec file (clock periods, ports that must be timed). `scripts/build_opensta.sh` builds
+spec file (clock periods, SPI launch-capture spacing, ports that must be timed). `scripts/build_opensta.sh` builds
 OpenSTA from a pinned commit; CI caches the build.
 
 Pre-layout assumptions: ideal clocks with 0.25 ns setup and 0.10 ns hold
@@ -430,7 +430,7 @@ for something that breaks. Three things did, all fixed or documented:
 
 ## Injected bugs
 
-Next, bugs were planted **on purpose**, one at a time, in a copy of the project, to
+Next, 11 bugs were planted **on purpose**, one at a time, in a copy of the project, to
 see which checks catch them. These are deliberate, not mistakes made while building
 the design. `scripts/inject_bugs.py` does it and writes `docs/injected_bugs.md`:
 
@@ -448,6 +448,21 @@ the design. `scripts/inject_bugs.py` does it and writes `docs/injected_bugs.md`:
 | B9: clock period typo, 100 ns for 10 ns | STA (only after a new check, see below) |
 | B10: testbench data check compares a signal with itself, plus B1 | Master sim (a second, independent data check in a corner-case test), loopback sim, gate sim |
 
+A second round planted 10 more, picked from classic interview questions:
+
+| Bug (planted) | Caught by | The interview point |
+| --- | --- | --- |
+| B11: two-flop reset synchronizer written with blocking `=` | Lint (BLKSEQ), CDC check | Blocking assignments in a clocked block collapse a pipeline: synthesis built one flop, not two. Simulation still passed |
+| B12: latch from an `if` with no `else` in `always @*` | Lint (LATCH), synthesis (only after a new check, see below) | Simulation passed, because the latched value was only used when the `if` was true |
+| B13: no reset on the receive shift register | Nothing, **correctly**: not a bug | Not every flop needs a reset. Every bit is overwritten before `rx_data` uses it, so leaving it out saves area |
+| B14: slave uses raw MOSI, skipping its synchronizer | Lint (unused flop), CDC check | Simulation can't model metastability, so the loopback still passed |
+| B15: frame ends one SCLK edge early (off by one) | Master sim, loopback sim, gate sim | Edge counts and data checks catch it at once |
+| B16: slave samples on the wrong edge for CPHA | Loopback sim, gate sim | The master-vs-model test can't see slave bugs: only the test with the real slave can |
+| B17: hold multicycle set equal to the setup multicycle | STA (only after a new check, see below) | It made STA stricter, not looser, so it passed quietly with 5.5 ns of hold slack instead of 35.5. It was still the wrong check |
+| B18: generated clock divides by `CLK_DIV`, not `2 x CLK_DIV` | STA (only after a new check, see below) | SCLK was declared twice as fast as it really is, and everything still passed |
+| B19: incomplete sensitivity list `always @(leading)` | Lint, master sim, loopback sim. Gate sim **passed** | A simulation/synthesis mismatch: synthesis ignores sensitivity lists, so the hardware was correct while the RTL simulation was wrong |
+| B20: no reset on `in_gap` | Gate sim only | X-optimism: in RTL simulation `if (x)` takes the `else` branch, so the bug hid. In gates the X spread, CS went to X, and the protocol checker fired |
+
 On the first run, **three bugs escaped every check**: B3, B8 and B9. Each escape pointed
 at a hole, and each got a fix:
 
@@ -458,6 +473,16 @@ at a hole, and each got a fix:
   without a warning, and a 10x clock-period typo just makes everything pass.
   `sta/constraints/<top>.spec` now states the clock periods and the ports that must
   be timed, and `run_sta.sh` fails if the SDC disagrees.
+
+Round 2 found three more holes, all fixed:
+
+- **B12:** Yosys left the latch as a generic `$_DLATCH_N_` cell, wrote the netlist and
+  reported success. Gate simulation and STA then failed with confusing errors about a
+  missing module. `synth.sh` now fails if any cell in the netlist is not a real library cell.
+- **B17 and B18:** both kinds of mistake look plausible and still pass. The spec file now
+  also states the SCLK period (`clk / (2 x CLK_DIV)`), and `run_sta.tcl` checks that every
+  SPI setup and hold check pairs launch and capture edges exactly half an SCLK period
+  apart, as in the real waveform. The day 7 hold mistake would have been caught by this too.
 
 A control run on the unmodified design passes every check, and CI reruns the whole
 exercise on every push, so a future change that weakens a check shows up as an escape.

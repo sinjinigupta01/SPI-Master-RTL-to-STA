@@ -17,5 +17,15 @@ run because synthesis failed. The unmodified design passes every check (control 
 | B8 | SDC | False path on MISO added to silence a timing failure | missed | missed | missed | missed | missed | **caught** | missed |
 | B9 | SDC | Clock period typo: 100 ns instead of 10 ns | missed | missed | missed | missed | missed | **caught** | missed |
 | B10 | Testbench + RTL | Copy-paste bug in the master testbench's data check, plus bug B1 | missed | **caught** | **caught** | missed | **caught** | missed | missed |
+| B11 | RTL reset sync | Blocking assignments in a clocked block collapse the 2-flop synchronizer to 1 flop | **caught** | missed | missed | missed | missed | missed | **caught** |
+| B12 | RTL master | Latch: combinational block with an if and no else | **caught** | missed | missed | **caught** | - | - | - |
+| B13 | RTL master | No reset on the receive shift register (harmless: every bit is overwritten) *(not a bug: expected to pass)* | missed | missed | missed | missed | missed | missed | missed |
+| B14 | RTL slave | MOSI used without its synchronizer | **caught** | missed | missed | missed | missed | missed | **caught** |
+| B15 | RTL master | Off by one: frame ends one SCLK edge early | missed | **caught** | **caught** | missed | **caught** | missed | missed |
+| B16 | RTL slave | CPHA edge mix-up: slave samples on the wrong edge | missed | missed | **caught** | missed | **caught** | missed | missed |
+| B17 | SDC | Hold multicycle on MOSI/CS set to the setup value | missed | missed | missed | missed | missed | **caught** | missed |
+| B18 | SDC | Generated clock divides by CLK_DIV instead of 2 x CLK_DIV | missed | missed | missed | missed | missed | **caught** | missed |
+| B19 | RTL master | Incomplete sensitivity list (simulation/synthesis mismatch) | **caught** | **caught** | **caught** | missed | missed | missed | missed |
+| B20 | RTL master | No reset on in_gap: X-optimism hides it in RTL simulation | missed | missed | missed | missed | **caught** | missed | missed |
 
 Escapes (caught by nothing): none

@@ -84,4 +84,11 @@ YS
     bad=$(grep -c "lpflow\|probe" "$BUILD/$top.v" || true)
     echo "$top: $cells cells, $flops flip-flops, area $area um^2, dont-use cells: $bad"
     [[ "$bad" == 0 ]] || exit 1
+    # Every cell must be a real library cell. A latch (or anything else the
+    # flow has no mapping for) stays a generic Yosys cell like $_DLATCH_N_,
+    # and Yosys does not complain. Found by the bug-injection exercise.
+    generic=$(grep -oE '\\\$_[A-Za-z0-9_]+_' "$BUILD/$top.v" | sort -u | tr '\n' ' ' || true)
+    if [[ -n "$generic" ]]; then
+        echo "$top: unmapped generic cells in the netlist (a latch?): $generic"; exit 1
+    fi
 done

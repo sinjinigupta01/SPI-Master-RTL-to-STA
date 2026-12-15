@@ -77,6 +77,38 @@ if {[file exists $spec_file] && ![info exists ::env(CLK_PERIOD)]} {
             lappend spec_errors "clock $name period is [get_property $c period] ns, spec says $period ns"
         }
     }
+    # SPI pins: the launch and capture edges STA pairs must be the ones in
+    # the real waveform: half an SCLK period apart, for setup and for hold.
+    # (Multicycle values are easy to get wrong in a way that still passes.)
+    if {[info exists SPEC_SPI_SEPARATION]} {
+        foreach {p sep} $SPEC_SPI_SEPARATION {
+            foreach d {max min} {
+                set tmp $out/${top}_edges.tmp
+                if {[get_property [get_ports $p] direction] eq "input"} {
+                    report_checks -from [get_ports $p] -path_delay $d -format full_clock_expanded > $tmp
+                } else {
+                    report_checks -to [get_ports $p] -path_delay $d -format full_clock_expanded > $tmp
+                }
+                set fh [open $tmp]; set txt [read $fh]; close $fh; file delete $tmp
+                set t {}
+                foreach line [split $txt "\n"] {
+                    if {[regexp {^\s*-?[0-9.]+\s+(-?[0-9.]+)\s+clock \S+ \((rise|fall) edge\)} $line -> tm]} {
+                        lappend t $tm
+                    }
+                }
+                if {[llength $t] < 2} {
+                    lappend spec_errors "port $p: no $d path to check edge spacing on"
+                    continue
+                }
+                lassign $t launch capture
+                set got [expr {$d eq "max" ? $capture - $launch : $launch - $capture}]
+                if {abs($got - $sep) > 0.01} {
+                    set kind [expr {$d eq "max" ? "setup" : "hold"}]
+                    lappend spec_errors "port $p: $kind check pairs edges $got ns apart, the waveform has $sep ns (multicycle or generated clock wrong?)"
+                }
+            }
+        }
+    }
     foreach p $SPEC_TIMED_PORTS {
         set paths [find_timing_paths -through [get_ports $p] -path_delay min_max]
         if {[llength $paths] == 0} {
