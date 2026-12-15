@@ -40,7 +40,8 @@ set_false_path -from [get_ports rst_n]
 #
 # SCLK comes from a flip-flop clocked by clk that toggles every CLK_DIV clocks,
 # so it is clk divided by 2 * CLK_DIV.  Keep CLK_DIV in step with the RTL
-# (the default here; scripts/sweep.sh sets it to match each variation).
+# (the default here; run_sta.tcl and fmax.tcl set it from the netlist's
+# parameter record, build/syn/<top>.params.tcl, before reading this file).
 if {![info exists CLK_DIV]} { set CLK_DIV 4 }
 create_generated_clock -name sclk -source [get_ports clk] \
     -divide_by [expr {2 * $CLK_DIV}] [get_ports sclk]

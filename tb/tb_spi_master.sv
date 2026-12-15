@@ -83,6 +83,17 @@ module tb_spi_master;
         if (rst_n) t_prev_cs_rise = t_cs_rise;
     end
 
+    // busy is the user's "may I start?" signal, so it must stay high until
+    // the CS idle gap is over. Added after an injected bug (busy dropping as
+    // CS rose) passed every other check.
+    always @(negedge busy) begin
+        if (rst_n && (cs_n !== 1'b1 || ($realtime - t_prev_cs_rise) < CS_IDLE * T_CLK)) begin
+            $display("FAIL: busy fell %0.1f ns after CS rose, need %0d clocks of idle",
+                     $realtime - t_prev_cs_rise, CS_IDLE);
+            timing_errors = timing_errors + 1;
+        end
+    end
+
     // any SCLK change while CS is low is a protocol edge
     always @(sclk) if (cs_n === 1'b0) begin : slave_edge
         reg leading, sample;
@@ -278,8 +289,10 @@ module tb_spi_master;
         for (m = 0; m < 4; m = m + 1) begin
             $display("  %0d      %5d  %5d  %11d  %5d", m,
                      cov_mode_pat[m][0], cov_mode_pat[m][1], cov_mode_pat[m][2], cov_mode_pat[m][3]);
+            // With DATA_W = 2 every word is all-0, all-1 or alternating, so
+            // the "other" bin cannot be hit: it is not counted as a hole.
             for (p = 0; p < NPAT; p = p + 1)
-                if (cov_mode_pat[m][p] == 0) holes = holes + 1;
+                if (cov_mode_pat[m][p] == 0 && !(p == 3 && DATA_W == 2)) holes = holes + 1;
         end
         $display("  start ignored while busy: %0d, reset mid-transfer recovered: %0d",
                  cov_ignored_start, cov_reset_mid);

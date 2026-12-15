@@ -27,7 +27,7 @@ configs=(
 )
 
 fmax_slack() {  # netlist clk_div period field -> slack
-    LIB=$LIB NETLIST=$1 TOP=spi_master SDC=sta/constraints/spi_master.sdc CLK_DIV=$2 CLK_PERIOD=$3 \
+    LIB=$LIB NETLIST=$1 TOP=spi_master SDC=sta/constraints/spi_master.sdc CLK_PERIOD=$3 \
         "$STA" -no_init -no_splash -exit sta/fmax.tcl 2>&1 \
         | awk -v f="$4" '/^RESULT/ { for (i = 3; i < NF; i += 2) if ($i == f) print $(i+1) }'
 }
@@ -80,7 +80,7 @@ for cfg in "${configs[@]}"; do
 
     # 4. STA at the target clock (full run: setup, hold, OCV, design rules)
     LIB=$LIB NETLIST=$d/spi_master.v TOP=spi_master SDC=sta/constraints/spi_master.sdc OUT=$d \
-        CLK_DIV=$div CLK_PERIOD=$per "$STA" -no_init -no_splash -exit sta/run_sta.tcl > "$d/sta.log" 2>&1
+        CLK_PERIOD=$per "$STA" -no_init -no_splash -exit sta/run_sta.tcl > "$d/sta.log" 2>&1
     setup=$(awk '/worst slack max/ {print $4}' "$d/spi_master_summary.txt")
     hold=$(awk '/worst slack min/ {print $4}' "$d/spi_master_summary.txt")
     drv=$( [[ -s "$d/spi_master_drv.rpt" ]] && echo yes || echo no )

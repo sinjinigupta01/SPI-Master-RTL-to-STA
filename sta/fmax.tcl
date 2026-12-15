@@ -7,7 +7,21 @@ read_liberty $::env(LIB)
 read_verilog $::env(NETLIST)
 link_design $::env(TOP)
 set CLK_PERIOD $::env(CLK_PERIOD)
-if {[info exists ::env(CLK_DIV)]} { set CLK_DIV $::env(CLK_DIV) }   ;# SPI divider, for the SDC
+# CLK_DIV for the SDC comes from the netlist's own parameter record, written
+# by synth.sh. A CLK_DIV given by hand must agree with it.
+set params_file [file rootname $::env(NETLIST)].params.tcl
+if {[file exists $params_file]} {
+    source $params_file
+    if {[info exists NETLIST_PARAM(CLK_DIV)]} {
+        if {[info exists ::env(CLK_DIV)] && $::env(CLK_DIV) != $NETLIST_PARAM(CLK_DIV)} {
+            puts "Error: CLK_DIV=$::env(CLK_DIV) given, but the netlist was built with CLK_DIV=$NETLIST_PARAM(CLK_DIV)"
+            exit 1
+        }
+        set CLK_DIV $NETLIST_PARAM(CLK_DIV)
+    }
+} elseif {[info exists ::env(CLK_DIV)]} {
+    set CLK_DIV $::env(CLK_DIV)
+}
 read_sdc $::env(SDC)
 set_wire_load_model -name "Small"
 

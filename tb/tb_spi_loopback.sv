@@ -133,6 +133,67 @@ module tb_spi_loopback;
         end
     endtask
 
+    // Back-to-back burst: start stays high, so the master starts the next
+    // frame as soon as the CS idle gap allows (CS high for CS_IDLE + 2
+    // master clocks). The single transfers above always wait for the slave,
+    // so only this checks that the slave notices the short CS-high gap.
+    localparam NBURST = 16;
+    reg  [DATA_W-1:0] b_mtx [0:NBURST-1];
+    reg  [DATA_W-1:0] b_stx [0:NBURST-1];
+    integer b_srx_n = 0;
+    reg  in_burst = 0;
+    always @(posedge s_clk)
+        if (in_burst && s_valid) begin
+            if (b_srx_n >= NBURST) begin
+                $display("FAIL burst: slave reported more than %0d words", NBURST);
+                errors = errors + 1;
+            end else if (s_rx !== b_mtx[b_srx_n]) begin
+                $display("FAIL burst word %0d: slave got %h, master sent %h", b_srx_n, s_rx, b_mtx[b_srx_n]);
+                errors = errors + 1;
+            end
+            b_srx_n = b_srx_n + 1;
+        end
+
+    task do_burst(input [1:0] mode);
+        integer k;
+        begin
+            for (k = 0; k < NBURST; k = k + 1) begin
+                b_mtx[k] = $random(seed);
+                b_stx[k] = $random(seed);
+            end
+            b_srx_n = 0;
+            @(posedge m_clk);
+            cpol  <= mode[1];
+            cpha  <= mode[0];
+            m_tx  <= b_mtx[0];
+            s_tx  <= b_stx[0];
+            in_burst = 1;
+            start <= 1'b1;
+            for (k = 0; k < NBURST; k = k + 1) begin
+                @(posedge done);
+                tests = tests + 1;
+                if (m_rx !== b_stx[k]) begin
+                    $display("FAIL burst mode %0d word %0d: master got %h, slave sent %h", mode, k, m_rx, b_stx[k]);
+                    errors = errors + 1;
+                end
+                // next word: the master takes it when its idle gap ends, the
+                // slave when it sees CS fall, both later than this
+                if (k + 1 < NBURST) begin
+                    m_tx <= b_mtx[k + 1];
+                    s_tx <= b_stx[k + 1];
+                end else begin
+                    start <= 1'b0;
+                end
+            end
+            repeat (8) @(posedge s_clk);
+            in_burst = 0;
+            if (b_srx_n !== NBURST) begin
+                $display("FAIL burst mode %0d: slave reported %0d words, expected %0d", mode, b_srx_n, NBURST);
+                errors = errors + 1;
+            end
+        end
+    endtask
+
     integer i, m;
     initial begin
         $dumpfile("build/tb_spi_loopback.vcd");
@@ -147,6 +208,8 @@ module tb_spi_loopback;
         end
         for (i = 0; i < 200; i = i + 1)
             do_transfer($random(seed), $random(seed), $random(seed));
+        for (m = 0; m < 4; m = m + 1)
+            do_burst(m);
 
         errors = errors + u_checker.errors;
         $display("Protocol checker: %0d frames checked, %0d errors", u_checker.frames, u_checker.errors);

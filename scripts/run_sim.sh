@@ -13,7 +13,7 @@ verilator --lint-only -Wall rtl/reset_sync.sv rtl/spi_slave.sv
 echo "== Master vs model slave =="
 
 # CLK_DIV DATA_W CS_SETUP CS_HOLD CS_IDLE
-configs=("4 8 4 4 4" "2 8 1 1 1" "3 8 2 5 1" "5 8 7 3 9" "8 16 1 8 2" "7 12 3 1 6")
+configs=("4 8 4 4 4" "2 8 1 1 1" "3 8 2 5 1" "5 8 7 3 9" "8 16 1 8 2" "7 12 3 1 6" "2 2 4 4 4")
 fail=0
 for cfg in "${configs[@]}"; do
     set -- $cfg
@@ -26,10 +26,11 @@ for cfg in "${configs[@]}"; do
     [[ "$result" == PASS* ]] || fail=1
 done
 echo "== Master + slave loopback (master clock 10 ns) =="
-# CLK_DIV  slave clock period (ns)  CS_SETUP  CS_HOLD  DATA_W  expected
+# CLK_DIV  slave clock period (ns)  CS_SETUP  CS_HOLD  DATA_W  expected  [CS_IDLE, default 4]
 # The slave needs half an SCLK period and the CS setup time to be longer
-# than 3 slave clocks. The last two settings break that rule on purpose
-# and must fail, to show the rule is real.
+# than 3 slave clocks, and the CS-high gap between back-to-back frames
+# (CS_IDLE + 2 master clocks) longer than 1 slave clock. The FAIL settings
+# break one rule each on purpose, to show the rules are real.
 lb_configs=(
     "4 8  4 4 8  PASS"
     "3 8  3 1 8  PASS"
@@ -37,15 +38,19 @@ lb_configs=(
     "2 4  3 1 16 PASS"
     "2 8  4 4 8  FAIL"
     "4 8  2 4 8  FAIL"
+    "17 50 17 4 8 PASS 4"
+    "17 50 17 4 8 FAIL 1"
 )
 for cfg in "${lb_configs[@]}"; do
     set -- $cfg
-    out="build/loopback_div$1_ts$2_s$3_h$4_w$5"
+    idle=${7:-4}
+    out="build/loopback_div$1_ts$2_s$3_h$4_w$5_i$idle"
     iverilog -g2012 -Wall -P tb_spi_loopback.CLK_DIV="$1" -P tb_spi_loopback.T_SCLK="$2" \
         -P tb_spi_loopback.CS_SETUP="$3" -P tb_spi_loopback.CS_HOLD="$4" -P tb_spi_loopback.DATA_W="$5" \
+        -P tb_spi_loopback.CS_IDLE="$idle" \
         -o "$out" rtl/reset_sync.sv rtl/spi_master.sv rtl/spi_slave.sv tb/spi_protocol_checker.sv tb/tb_spi_loopback.sv
     result=$(vvp -n "$out" | tee "$out.log" | grep -E '^(PASS|FAILED)' | tail -1)
-    echo "CLK_DIV=$1 T_SLAVE=$2ns CS_SETUP=$3 CS_HOLD=$4 DATA_W=$5 (expect $6): $result"
+    echo "CLK_DIV=$1 T_SLAVE=$2ns CS_SETUP=$3 CS_HOLD=$4 DATA_W=$5 CS_IDLE=$idle (expect $6): $result"
     [[ "$result" == $6* ]] || fail=1
     # passing settings: also try 5 random slave clock periods and phases
     if [[ "$6" == PASS ]]; then

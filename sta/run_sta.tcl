@@ -5,7 +5,21 @@ read_verilog $::env(NETLIST)
 link_design $::env(TOP)
 # Optional clock period override (used by the fmax sweep)
 if {[info exists ::env(CLK_PERIOD)]} { set CLK_PERIOD $::env(CLK_PERIOD) }
-if {[info exists ::env(CLK_DIV)]} { set CLK_DIV $::env(CLK_DIV) }   ;# SPI divider, for the SDC
+# CLK_DIV for the SDC comes from the netlist's own parameter record, written
+# by synth.sh. A CLK_DIV given by hand must agree with it.
+set params_file [file rootname $::env(NETLIST)].params.tcl
+if {[file exists $params_file]} {
+    source $params_file
+    if {[info exists NETLIST_PARAM(CLK_DIV)]} {
+        if {[info exists ::env(CLK_DIV)] && $::env(CLK_DIV) != $NETLIST_PARAM(CLK_DIV)} {
+            puts "Error: CLK_DIV=$::env(CLK_DIV) given, but the netlist was built with CLK_DIV=$NETLIST_PARAM(CLK_DIV)"
+            exit 1
+        }
+        set CLK_DIV $NETLIST_PARAM(CLK_DIV)
+    }
+} elseif {[info exists ::env(CLK_DIV)]} {
+    set CLK_DIV $::env(CLK_DIV)
+}
 read_sdc $::env(SDC)
 
 set out $::env(OUT)
@@ -48,6 +62,32 @@ report_check_types -max_slew -max_capacitance -max_fanout -violators -digits 3 \
 
 # Summary. Note: sta::worst_slack_cmd returns seconds, not ns, so use the
 # report commands, which print in the library's time unit.
+# Spec check: the constraints must match the spec file (clock periods), and
+# the listed ports must really be timed (no false path or missing delay
+# hiding them). Not run when the fmax sweep overrides the period.
+set spec_file [file rootname $::env(SDC)].spec
+set spec_errors {}
+if {[file exists $spec_file] && ![info exists ::env(CLK_PERIOD)]} {
+    source $spec_file
+    foreach {name period} $SPEC_CLOCKS {
+        set c [get_clocks -quiet $name]
+        if {[llength $c] == 0} {
+            lappend spec_errors "clock $name is not defined"
+        } elseif {abs([get_property $c period] - $period) > 1e-6} {
+            lappend spec_errors "clock $name period is [get_property $c period] ns, spec says $period ns"
+        }
+    }
+    foreach p $SPEC_TIMED_PORTS {
+        set paths [find_timing_paths -through [get_ports $p] -path_delay min_max]
+        if {[llength $paths] == 0} {
+            lappend spec_errors "port $p has no timed path (false path or missing delay?)"
+        }
+    }
+}
+set f [open $out/${top}_spec.rpt w]
+foreach e $spec_errors { puts $f $e }
+close $f
+
 report_worst_slack -max -digits 3 >  $out/${top}_summary.txt
 report_tns         -max -digits 3 >> $out/${top}_summary.txt
 report_worst_slack -min -digits 3 >> $out/${top}_summary.txt

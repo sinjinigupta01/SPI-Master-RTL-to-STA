@@ -28,6 +28,7 @@ for top in spi_master spi_slave; do
     echo "$top: setup WNS $setup ns, hold WNS $hold ns (with +/-10% OCV derate: setup $osetup, hold $ohold)"
     awk -v s="$setup" -v h="$hold" -v os="$osetup" -v oh="$ohold" \
         'BEGIN { exit !(s >= 0 && h >= 0 && os >= 0 && oh >= 0) }' || fail=1
+    [[ -s "sta/reports/${top}_spec.rpt" ]] && { echo "$top: constraints do not match the spec:"; cat "sta/reports/${top}_spec.rpt"; fail=1; }
     [[ -s "sta/reports/${top}_drv.rpt" ]] && { echo "$top: design rule violations:"; cat "sta/reports/${top}_drv.rpt"; fail=1; }
 done
 exit $fail

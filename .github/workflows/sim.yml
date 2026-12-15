@@ -47,6 +47,8 @@ jobs:
         run: scripts/run_cdc.sh
       - name: Spec sweep (master at 11 settings)
         run: scripts/sweep.sh
+      - name: Injected bugs (each must be caught)
+        run: scripts/inject_bugs.py
       - name: Upload logs and reports
         if: always()
         uses: actions/upload-artifact@v6
