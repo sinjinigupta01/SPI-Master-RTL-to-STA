@@ -69,7 +69,7 @@ foreach p $rl {
     }
 }
 if {!$bad && [llength $rl] > 0} { pass "R3 rst_n -> [llength $rl] async pins, all inside u_reset_sync" }
-set s0 [get_pins -quiet {u_reset_sync.sync[0]*/Q}]
+set s0 [get_pins -quiet {u_reset_sync.release_meta*/Q}]
 if {[llength $s0] != 1} {
     fail "R4 reset synchronizer first flop not found"
 } else {

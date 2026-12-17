@@ -8,13 +8,18 @@ module reset_sync (
     output wire rst_n_out    // asserts asynchronously, deasserts on clk
 );
 
-    reg [1:0] sync;
+    reg release_meta, release_sync;
 
     always @(posedge clk or negedge rst_n_in) begin
-        if (!rst_n_in) sync <= 2'b00;
-        else           sync <= {sync[0], 1'b1};
+        if (!rst_n_in) begin
+            release_meta <= 1'b0;
+            release_sync <= 1'b0;
+        end else begin
+            release_meta <= 1'b1;
+            release_sync <= release_meta;
+        end
     end
 
-    assign rst_n_out = sync[1];
-
+    // Only stage two drives reset.
+    assign rst_n_out = release_sync;
 endmodule

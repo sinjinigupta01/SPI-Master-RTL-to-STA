@@ -65,8 +65,8 @@ BUGS = [
        "rx_shift <= {miso, rx_shift[DATA_W-1:1]};")]),
     # ---- round 2: classic interview topics ----
     ("B11", "RTL reset sync", "Blocking assignments in a clocked block collapse the 2-flop synchronizer to 1 flop",
-     [("rtl/reset_sync.sv", "else           sync <= {sync[0], 1'b1};",
-       "else begin sync[0] = 1'b1; sync[1] = sync[0]; end")]),
+     [("rtl/reset_sync.sv", "release_meta <= 1'b1;\n            release_sync <= release_meta;",
+       "release_meta = 1'b1;\n            release_sync = release_meta;")]),
     ("B12", "RTL master", "Latch: combinational block with an if and no else",
      [("rtl/spi_master.sv", "    wire sample_edge = leading ^ cpha_q;",
        "    reg sample_edge;\n    always @* begin\n        if (do_edge) sample_edge = leading ^ cpha_q;\n    end\n    //")]),
