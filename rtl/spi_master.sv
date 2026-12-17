@@ -103,11 +103,8 @@ module spi_master #(
     // An SCLK edge happens on this clock. The first edge comes from the
     // SETUP state so that CS_SETUP is exact; the rest come from the divider.
     //
-    // Timing closure (day 8): comparing the 8-bit wait_cnt with CS_SETUP and
-    // then steering every shift register from the result was the slowest
-    // path in the block. The compare is now done one clock early (against
-    // CS_SETUP - 1) and its result registered, so first_edge comes straight
-    // from a flip-flop. Cycle behavior is unchanged.
+    // Register the compare one cycle early so the setup counter is off
+    // the shift-register enable path. CS_SETUP still counts full clocks.
     reg  first_edge_q;
     wire first_edge = first_edge_q;
     wire next_edge  = (state == S_XFER)  && (div_cnt  == CNT_W'(CLK_DIV - 1));

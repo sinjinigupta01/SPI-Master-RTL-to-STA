@@ -48,11 +48,9 @@ hilomap -singleton -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__c
 setundef -zero
 splitnets
 opt_clean -purge
-# Day 9 ECO: the synchronized reset (rst_n_s) fans out to every flop in the
-# block. ABC does not buffer high-fanout nets, so the dfrtp_1 that drives it
-# failed max slew/max capacitance in STA. Upsize that one flop to the x4
-# drive-strength version (same function and pins). In a full flow a
-# placement tool would build a buffer tree here instead.
+# The reset synchronizer drives every register. Its x1 output violated
+# slew and capacitance limits, so upsize only the final stage and check
+# that the selection matched exactly one instance.
 chtype -set sky130_fd_sc_hd__dfrtp_4 w:u_reset_sync.rst_n_out %ci1:+[Q] t:sky130_fd_sc_hd__dfrtp_1 %i
 select -assert-count 1 t:sky130_fd_sc_hd__dfrtp_4
 # give flops and gates names based on the signals they drive, so timing
