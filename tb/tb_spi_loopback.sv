@@ -1,7 +1,5 @@
-// tb_spi_loopback.sv
-// The real master talks to the real slave. They run on unrelated clocks,
-// like two separate chips on a board. Checks data in both directions in all
-// four modes.
+// Exercise all four SPI modes.
+// Use independent system clocks.
 
 `timescale 1ns/1ps
 
@@ -18,10 +16,9 @@ module tb_spi_loopback;
     reg m_clk = 0, s_clk = 0;
     reg rst_n = 0;
 
-    // Slave clock: by default T_SCLK with a fixed 1.3 ns offset. With
-    // +seed=N the period is picked at random between 0.6 and 1.0 x T_SCLK
-    // (always inside the slave's timing rule if T_SCLK is) and the phase at
-    // random within one period, so each seed tests new clock alignments.
+    // Default phase offset: 1.3 ns.
+    // Seeds vary period and phase.
+    // Period range: 0.6–1.0 × T_SCLK.
     integer seed = 0, seed0 = 0, r;
     real    t_s, phase;
     initial begin
@@ -29,9 +26,7 @@ module tb_spi_loopback;
         phase = 1.3;
         if ($value$plusargs("seed=%d", seed)) begin
             seed0 = seed;
-            // The low bits of the first few $random values barely change
-            // between small seeds (seeds 1..5 gave only two periods), so
-            // skip a few values and use middle bits.
+            // Avoid correlated low bits.
             repeat (4) r = $random(seed);
             r     = $random(seed);
             t_s   = T_SCLK * (0.6 + 0.4 * ((r >> 12) & 1023) / 1023.0);
@@ -43,7 +38,7 @@ module tb_spi_loopback;
 
     always #(T_MCLK/2) m_clk = ~m_clk;
     initial begin
-        #0;                           // let the block above pick t_s first
+        #0;                           // Wait for clock selection.
         #(phase);
         forever #(t_s/2) s_clk = ~s_clk;
     end
@@ -65,7 +60,7 @@ module tb_spi_loopback;
     wire miso = miso_oe ? miso_out : 1'bz;
 
 `ifdef GLS
-    // gate-level netlists: synthesized with default parameters
+    // Netlists use fixed parameters.
     spi_master u_master (
 `else
     spi_master #(
@@ -95,7 +90,7 @@ module tb_spi_loopback;
         .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso)
     );
 
-    // count slave rx_valid pulses per transfer
+    // Count completions per transfer.
     integer valid_count = 0;
     always @(posedge s_clk) if (s_valid) valid_count = valid_count + 1;
 
@@ -103,7 +98,7 @@ module tb_spi_loopback;
 
     task do_transfer(input [1:0] mode, input [DATA_W-1:0] mtx, input [DATA_W-1:0] stx);
         begin
-            // mode and slave data change only while CS is high
+            // Configure only between transfers.
             @(posedge m_clk);
             cpol  <= mode[1];
             cpha  <= mode[0];
@@ -115,7 +110,7 @@ module tb_spi_loopback;
             @(posedge m_clk);
             start <= 1'b0;
             @(posedge done);
-            // give the slave time to see CS rise through its synchronizer
+            // Wait for synchronized CS release.
             repeat (4) @(posedge s_clk);
             tests = tests + 1;
             if (m_rx !== stx) begin
@@ -133,10 +128,8 @@ module tb_spi_loopback;
         end
     endtask
 
-    // Back-to-back burst: start stays high, so the master starts the next
-    // frame as soon as the CS idle gap allows (CS high for CS_IDLE + 2
-    // master clocks). The single transfers above always wait for the slave,
-    // so only this checks that the slave notices the short CS-high gap.
+    // Hold start across frames.
+    // Minimum gap: CS_IDLE+2 clocks.
     localparam NBURST = 16;
     reg  [DATA_W-1:0] b_mtx [0:NBURST-1];
     reg  [DATA_W-1:0] b_stx [0:NBURST-1];
@@ -176,8 +169,7 @@ module tb_spi_loopback;
                     $display("FAIL burst mode %0d word %0d: master got %h, slave sent %h", mode, k, m_rx, b_stx[k]);
                     errors = errors + 1;
                 end
-                // next word: the master takes it when its idle gap ends, the
-                // slave when it sees CS fall, both later than this
+                // Prepare both transmitters early.
                 if (k + 1 < NBURST) begin
                     m_tx <= b_mtx[k + 1];
                     s_tx <= b_stx[k + 1];

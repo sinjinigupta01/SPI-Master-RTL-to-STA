@@ -34,7 +34,7 @@ set_wire_load_model -name "Small"
 check_setup -verbose > $out/${top}_check_setup.rpt
 file delete -force $out/${top}_spi_io.rpt
 
-# Keep both setup and hold paths. A zero WNS can hide a very small positive margin.
+# Inspect both timing margins.
 report_checks -path_delay max -fields {slew cap input_pins fanout} -digits 3 \
     > $out/${top}_setup.rpt
 report_checks -path_delay min -fields {slew cap input_pins fanout} -digits 3 \

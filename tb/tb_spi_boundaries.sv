@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// Two independent pin-level peers. No internal DUT signals or shared shift logic.
+// Check pins independently.
 module tb_spi_boundaries;
     reg clk = 0, rst_n = 0, start = 0, pol = 0, phase_in = 0, miso = 0;
     wire busy, done, sclk, mosi, cs_n;
@@ -38,7 +38,7 @@ module tb_spi_boundaries;
             cycles(1);
             check(!cs_n && sclk == p, "SELECT");
             if (!h) check(mosi == TX[7], "FIRST_BIT");
-            // The master must use the accepted mode for the entire frame.
+            // Change mode during transfer.
             phase_in = !h; pol = !p;
             for (e = 0; e < 16; e = e + 1) begin
                 previous = sclk;
@@ -64,7 +64,7 @@ module tb_spi_boundaries;
     integer pulses = 0;
     always @(posedge clk) if (valid) pulses <= pulses + 1;
 
-    // Mode 0, six peripheral clocks per half-cycle, ample synchronizer margin.
+    // Allow six clocks per half-cycle.
     task automatic send_bits(input integer count, input reg [7:0] data);
         integer i;
         begin

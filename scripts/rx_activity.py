@@ -12,7 +12,7 @@ BYTE_MASK = (1 << WORD_BITS) - 1
 def expected_receivers(previous, sample_index):
     """Predict the two register values after one MSB-first sample."""
     word, offset = divmod(sample_index, WORD_BITS)
-    # Match the odd stride in tb_rx_activity. The byte wraps every 256 words.
+    # Match the testbench stride.
     payload = (73 * word + 19) & BYTE_MASK
     position = WORD_BITS - 1 - offset
     bit = (payload >> position) & 1
