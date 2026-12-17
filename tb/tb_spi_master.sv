@@ -1,7 +1,6 @@
-// tb_spi_master.sv
-// Drives the master in all four SPI modes against a behavioral slave.
-// Checks data in both directions, SCLK edge count and idle level,
-// and the CS setup, hold and idle times.
+// Check all four modes.
+// Model the slave independently.
+// Verify data and chip-select timing.
 
 `timescale 1ns/1ps
 
@@ -28,7 +27,7 @@ module tb_spi_master;
     always #(T_CLK/2) clk = ~clk;
 
 `ifdef GLS
-    // gate-level netlist: synthesized with default parameters, none to pass
+    // Netlist parameters are fixed.
     spi_master dut (
 `else
     spi_master #(
@@ -43,13 +42,13 @@ module tb_spi_master;
         .sclk(sclk), .mosi(mosi), .miso(miso), .cs_n(cs_n)
     );
 
-    // ---------------- behavioral slave, any mode ----------------
-    reg              s_cpol, s_cpha;    // mode the slave is configured for
+    // Behavioral slave.
+    reg              s_cpol, s_cpha;    // Expected slave mode.
     reg [DATA_W-1:0] slave_tx;          // what the slave will send
     reg [DATA_W-1:0] slave_shift;
     reg [DATA_W-1:0] slave_rx;          // what the slave received
     reg              slave_miso;
-    integer          sclk_edges;        // SCLK edges seen while CS is low
+    integer          sclk_edges;        // Edges during chip selection.
 
     // timing measurements
     realtime t_cs_fall = -1.0e9, t_cs_rise = -1.0e9, t_first_edge, t_last_edge;
@@ -58,7 +57,7 @@ module tb_spi_master;
 
     assign miso = cs_n ? 1'bz : slave_miso;
 
-    // bus-level rules (SCLK/CS races, MOSI stability, edge count, idle level)
+    // Check external bus timing.
     spi_protocol_checker #(.DATA_W(DATA_W)) u_checker (
         .rst_n(rst_n), .cpol(cpol), .cpha(cpha),
         .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso)
@@ -79,13 +78,12 @@ module tb_spi_master;
 
     always @(posedge cs_n) begin
         t_cs_rise      = $realtime;
-        // CS going high during reset is not the end of a transfer
+        // Ignore reset-induced CS release.
         if (rst_n) t_prev_cs_rise = t_cs_rise;
     end
 
-    // busy is the user's "may I start?" signal, so it must stay high until
-    // the CS idle gap is over. Added after an injected bug (busy dropping as
-    // CS rose) passed every other check.
+    // Busy spans the idle gap.
+    // Regression for early busy release.
     always @(negedge busy) begin
         if (rst_n && (cs_n !== 1'b1 || ($realtime - t_prev_cs_rise) < CS_IDLE * T_CLK)) begin
             $display("FAIL: busy fell %0.1f ns after CS rose, need %0d clocks of idle",
@@ -94,7 +92,7 @@ module tb_spi_master;
         end
     end
 
-    // any SCLK change while CS is low is a protocol edge
+    // Count edges while selected.
     always @(sclk) if (cs_n === 1'b0) begin : slave_edge
         reg leading, sample;
         if (sclk_edges == 0) t_first_edge = $realtime;
@@ -105,31 +103,31 @@ module tb_spi_master;
         if (sample) begin
             slave_rx = {slave_rx[DATA_W-2:0], mosi};
         end else if (s_cpha) begin
-            // cpha 1: leading edge puts out the next bit
+            // Launch on the leading edge.
             slave_miso  = slave_shift[DATA_W-1];
             slave_shift = slave_shift << 1;
         end else begin
-            // cpha 0: trailing edge moves to the next bit
+            // Advance on the trailing edge.
             slave_shift = slave_shift << 1;
             slave_miso  = slave_shift[DATA_W-1];
         end
     end
 
-    // ---------------- test sequence ----------------
+    // Transfer sequence.
     integer errors = 0;
     integer tests  = 0;
     integer mode_tests [0:3];
 
-    // ---------------- functional coverage ----------------
-    // Bins: SPI mode x MOSI data pattern, plus corner-case scenarios.
+    // Functional coverage.
+    // Cross mode and data pattern.
     localparam [DATA_W-1:0] ALL0 = {DATA_W{1'b0}};
     localparam [DATA_W-1:0] ALL1 = {DATA_W{1'b1}};
     localparam [DATA_W-1:0] ALT  = {(DATA_W + 1) / 2{2'b01}};   // ...0101
     localparam [DATA_W-1:0] ALTN = ~ALT;                         // ...1010
     localparam NPAT = 4;
     integer cov_mode_pat [0:3][0:NPAT-1];
-    integer cov_ignored_start = 0;   // start pulsed while busy, correctly ignored
-    integer cov_reset_mid     = 0;   // reset in the middle of a transfer, recovered
+    integer cov_ignored_start = 0;   // Ignore starts while busy.
+    integer cov_reset_mid     = 0;   // Recover from mid-frame reset.
 
     function integer pattern_class(input [DATA_W-1:0] d);
         if (d == ALL0)                    pattern_class = 0;
@@ -141,9 +139,7 @@ module tb_spi_master;
     task do_transfer(input [1:0] mode, input [DATA_W-1:0] m_tx, input [DATA_W-1:0] s_tx);
         realtime setup_t, hold_t;
         begin
-            // Request the next transfer right away and hold start high.
-            // The master ignores it until its CS idle gap is over, so this
-            // runs transfers as close together as the master allows.
+            // Request consecutive transfers.
             s_cpol   = mode[1];
             s_cpha   = mode[0];
             slave_tx = s_tx;
@@ -190,8 +186,8 @@ module tb_spi_master;
         end
     endtask
 
-    // Corner case: while a transfer runs, change tx_data and pulse start.
-    // The master must ignore both: one frame, original data.
+    // Change inputs while busy.
+    // Preserve the original payload.
     task start_while_busy(input [DATA_W-1:0] m_tx, input [DATA_W-1:0] s_tx);
         integer frames_before;
         begin
@@ -221,8 +217,8 @@ module tb_spi_master;
         end
     endtask
 
-    // Corner case: assert reset halfway through a transfer. The bus must go
-    // idle at once, and the next transfer must work normally.
+    // Reset halfway through transmission.
+    // Check recovery next frame.
     task reset_mid_transfer(input [1:0] mode);
         begin
             s_cpol = mode[1]; s_cpha = mode[0];
@@ -234,9 +230,8 @@ module tb_spi_master;
             start <= 1'b0;
             repeat (DATA_W * CLK_DIV) @(posedge clk);   // about half way
             #1 rst_n = 1'b0;                             // asynchronous, between clock edges
-            // Check 3 ns later, still before the next clock edge. The gate-level
-            // flops have a 1 ns clock-to-Q (and reset-to-Q) delay, so checking
-            // after only 1 ns raced with them.
+            // Allow gate delays to settle.
+            // Check before the next clock.
             #3;
             if (cs_n !== 1'b1 || sclk !== 1'b0 || busy !== 1'b0 || done !== 1'b0) begin
                 $display("FAIL reset-mid-transfer: bus not idle in reset (cs_n=%b sclk=%b busy=%b done=%b)",
@@ -245,7 +240,7 @@ module tb_spi_master;
             end
             repeat (3) @(posedge clk);
             #1 rst_n = 1'b1;
-            // the next normal transfer is checked by do_transfer as usual
+            // Verify the next transfer.
             do_transfer(mode, 8'h3C, 8'hA5);
             cov_reset_mid = cov_reset_mid + 1;
         end
@@ -273,7 +268,7 @@ module tb_spi_master;
             do_transfer(m, ALTN,  ALT);
             do_transfer(m, 8'h81, 8'h7E);
         end
-        // random data, random mode, back to back
+        // Randomize back-to-back transfers.
         for (i = 0; i < 100; i = i + 1)
             do_transfer($random, $random, $random);
 
@@ -282,15 +277,15 @@ module tb_spi_master;
         for (m = 0; m < 4; m = m + 1)
             reset_mid_transfer(m);
 
-        // coverage report: every mode x pattern bin must be hit
+        // Check every reachable bin.
         holes = 0;
         $display("Coverage (transfers per mode x MOSI pattern):");
         $display("  mode   all-0  all-1  alternating  other");
         for (m = 0; m < 4; m = m + 1) begin
             $display("  %0d      %5d  %5d  %11d  %5d", m,
                      cov_mode_pat[m][0], cov_mode_pat[m][1], cov_mode_pat[m][2], cov_mode_pat[m][3]);
-            // With DATA_W = 2 every word is all-0, all-1 or alternating, so
-            // the "other" bin cannot be hit: it is not counted as a hole.
+            // Two-bit words exhaust named patterns.
+            // Exclude the unreachable remainder.
             for (p = 0; p < NPAT; p = p + 1)
                 if (cov_mode_pat[m][p] == 0 && !(p == 3 && DATA_W == 2)) holes = holes + 1;
         end
@@ -312,7 +307,7 @@ module tb_spi_master;
         $finish;
     end
 
-    // watchdog so a stuck design does not hang forever
+    // Catch stalled simulations.
     initial begin
         #5_000_000;
         $display("FAIL: timeout");

@@ -1,5 +1,5 @@
-// Assert reset immediately, even when the clock is stopped. On release,
-// shift in two ones so only the second stage drives the local reset.
+// Assert immediately, even without clocks.
+// Release after two rising edges.
 `timescale 1ns/1ps
 
 module reset_sync (

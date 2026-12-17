@@ -8,7 +8,7 @@ module tb_rx_activity;
     wire indexed_busy, indexed_done, indexed_sclk, indexed_mosi, indexed_cs_n;
     always #5 clk = ~clk;
 
-    // Loop each MOSI output back to its own MISO input.
+    // Use independent wire loopbacks.
     spi_master ref_dut (
         .clk(clk),
         .rst_n(rst_n),
@@ -45,7 +45,7 @@ module tb_rx_activity;
 
     integer trace_file, word_index, mode_index;
     reg sampled_bit;
-    // Save the sampling decision before the edge counter advances. Read both registers a half-cycle later.
+    // Latch before edge counter advances.
     always @(posedge clk) sampled_bit <= ref_dut.do_edge && ref_dut.sample_edge;
     reg recording = 0;
     always @(negedge clk)
@@ -66,7 +66,7 @@ module tb_rx_activity;
         for (mode_index = 0; mode_index < 4; mode_index = mode_index + 1) begin
             mode = mode_index[1:0];
             for (word_index = 0; word_index < 256; word_index = word_index + 1) begin
-                // Odd stride permutes all bytes exactly once per mode.
+                // Odd stride visits every byte.
                 tx = 8'(73 * word_index + 19);
                 repeat (16) @(negedge clk);
                 start = 1;
