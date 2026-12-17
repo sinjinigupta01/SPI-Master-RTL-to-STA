@@ -2,7 +2,7 @@
 """Copy a Liberty file, adding `dont_use : true;` to cells synthesis must avoid.
 
 The sky130 hd library has *lpflow* cells meant for designs with several power
-domains, and *probe* cells with metal on every layer. ABC will happily pick an
+domains, and *probe* cells with metal on every layer. ABC can otherwise map an
 lpflow isolation buffer as a plain AND-type gate, so they are marked here.
 The list matches DONT_USE_CELLS in OpenROAD-flow-scripts' sky130hd config.
 
