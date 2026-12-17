@@ -1,18 +1,8 @@
-// spi_slave.sv
-// SPI slave that runs on its own system clock and oversamples the bus.
-//
-// SCLK, CS and MOSI come from another chip, so they are asynchronous to clk.
-// Each one goes through a two-flop synchronizer before any logic looks at it.
-// SCLK edges are then found by comparing the synchronized value with the
-// value one clock earlier.
-//
-// Because of the synchronizers, MISO changes 2 to 3 slave clk cycles after
-// the SCLK edge (or CS fall) that caused it. The master samples MISO half an
-// SCLK period later, so for this slave clock period T_S:
-//     half SCLK period  > 3 * T_S
-//     CS setup time     > 3 * T_S   (CPHA = 0 puts the first bit out at CS fall)
-//
-// The mode (cpol, cpha) must be stable while CS is low.
+// Oversample asynchronous SPI inputs.
+// Hold mode throughout each frame.
+// Allow for synchronizer latency.
+// Half-period exceeds three slave clocks.
+// CPHA=0 requires matching setup margin.
 
 `timescale 1ns/1ps
 
@@ -22,21 +12,21 @@ module spi_slave #(
     input  wire              clk,
     input  wire              rst_n,
 
-    // configuration and user side (clk domain)
+    // Local clock domain.
     input  wire              cpol,
     input  wire              cpha,
     input  wire [DATA_W-1:0] tx_data,   // loaded when CS falls
     output reg  [DATA_W-1:0] rx_data,
-    output reg               rx_valid,  // one-cycle pulse when rx_data is updated
+    output reg               rx_valid,  // Pulse after each received word.
 
-    // SPI pins (asynchronous to clk)
+    // Asynchronous SPI pins.
     input  wire              sclk,
     input  wire              cs_n,
     input  wire              mosi,
     output reg               miso,
     output wire              miso_oe    // drive MISO only while selected
 );
-    // Internal reset: asserts as soon as rst_n falls, releases in step with clk.
+    // Synchronize reset release.
     wire rst_n_s;
     reset_sync u_reset_sync (.clk(clk), .rst_n_in(rst_n), .rst_n_out(rst_n_s));
 
@@ -50,9 +40,8 @@ module spi_slave #(
         end
     endgenerate
 
-    // ---------------- synchronizers ----------------
-    // [0] and [1] are the two synchronizer flops; [2] is the previous value
-    // of [1], used only for edge detection.
+    // Synchronize incoming signals.
+    // Stage three preserves edge history.
     reg [2:0] sclk_s;
     reg [2:0] cs_s;
     reg [1:0] mosi_s;
@@ -76,18 +65,17 @@ module spi_slave #(
 
     wire leading   = cpol ? sclk_fall : sclk_rise;
     wire trailing  = cpol ? sclk_rise : sclk_fall;
-    // Qualify samples with CS as it was one clock earlier. If the last SCLK
-    // edge and the CS rising edge come out of the synchronizers in the same
-    // clock, the last bit still counts.
+    // Use the previous chip select.
+    // Preserve coincident final samples.
     wire sample    = ~cs_s[2] & (cpha ? trailing : leading);
     wire shift     = selected & (cpha ? leading  : trailing);
 
     assign miso_oe = selected;
 
-    // ---------------- shift registers ----------------
+    // Separate sampling and shifting.
     reg [DATA_W-1:0] tx_shift;
     /* verilator lint_off UNUSEDSIGNAL */
-    reg [DATA_W-1:0] rx_shift;    // top bit is never read: rx_data takes the last bit straight from MOSI
+    reg [DATA_W-1:0] rx_shift;    // Final bit comes from MOSI.
     /* verilator lint_on UNUSEDSIGNAL */
     reg [CNT_W-1:0]  bit_cnt;
 
@@ -105,7 +93,7 @@ module spi_slave #(
             if (cs_fall) begin
                 bit_cnt <= 0;
                 if (!cpha) begin
-                    // cpha 0: first bit must be on MISO before the first edge
+                    // Preload MISO for CPHA zero.
                     miso     <= tx_data[DATA_W-1];
                     tx_shift <= tx_data << 1;
                 end else begin
