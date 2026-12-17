@@ -1,13 +1,5 @@
-// reset_sync.sv
-// Reset synchronizer: asynchronous assert, synchronous deassert.
-//
-// rst_n_in can go low at any time and rst_n_out follows at once (through
-// the flops' asynchronous clear), so reset still works with no clock. When
-// rst_n_in goes high, rst_n_out goes high only after two clk edges, always
-// right after a clock edge. Every flop in the block then leaves reset in the
-// same clock cycle, and none sees reset release too close to its clock edge
-// (a recovery/removal violation that could leave flops in different states).
-
+// Assert reset immediately, even when the clock is stopped. On release,
+// shift in two ones so only the second stage drives the local reset.
 `timescale 1ns/1ps
 
 module reset_sync (
