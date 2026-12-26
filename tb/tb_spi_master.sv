@@ -247,7 +247,16 @@ module tb_spi_master;
     endtask
 
     integer i, m, p, holes;
+    integer random_seed, initial_seed;
+    reg seeded;
+    reg [1:0] random_mode;
+    reg [DATA_W-1:0] random_mosi, random_miso;
     initial begin
+        seeded = $value$plusargs("seed=%d", random_seed);
+        if (seeded) begin
+            initial_seed = random_seed;
+            $display("Regression seed: %0d", initial_seed);
+        end
         $dumpfile("build/tb_spi_master.vcd");
         $dumpvars(0, tb_spi_master);
         for (m = 0; m < 4; m = m + 1) mode_tests[m] = 0;
@@ -269,8 +278,15 @@ module tb_spi_master;
             do_transfer(m, 8'h81, 8'h7E);
         end
         // Randomize back-to-back transfers.
-        for (i = 0; i < 100; i = i + 1)
-            do_transfer($random, $random, $random);
+        for (i = 0; i < 100; i = i + 1) begin
+            if (seeded) begin
+                random_mode = $random(random_seed);
+                random_mosi = $random(random_seed);
+                random_miso = $random(random_seed);
+                do_transfer(random_mode, random_mosi, random_miso);
+            end else
+                do_transfer($random, $random, $random);
+        end
 
         // corner cases
         start_while_busy(8'h96, 8'h69);
