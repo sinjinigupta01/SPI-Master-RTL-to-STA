@@ -97,6 +97,14 @@ class RunnerTests(unittest.TestCase):
         results=run.read(self.root/"batch"/"summary.json")["results"]
         self.assertEqual([r["category"] for r in results],["timeout","compile_failure","simulator_exit","coverage","launch_error"])
 
+
+    def test_negative_must_not_mask_unrelated_error(self):
+        case=self.case("negative", "print('UVM_ERROR @ 1: sb [EXPECTED] deliberate mismatch\\nUVM_ERROR @ 2: sb [UNRELATED] SPI mismatch\\nUVM_ERROR : 2\\nUVM_FATAL : 0')",
+                       expect="FAIL",required_failure=r"\[EXPECTED\]",allowed_error_ids=["EXPECTED"])
+        result=run.run_one(run.validate([case])[0],self.root,self.out,5)
+        self.assertEqual(result["status"],"FAIL")
+        self.assertEqual(result["unexpected_error_ids"],["UNRELATED"])
+
     def test_compare(self):
         def data(status,coverage):
             return {"results":[{"id":"a","status":status}],"coverage":{"covered":coverage},"failure_groups":{}}

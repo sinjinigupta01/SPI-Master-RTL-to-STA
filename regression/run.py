@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -53,6 +54,9 @@ def validate(cases):
             if not c.get("required_failure"):
                 raise ValueError("a negative test requires a specific failure regex")
             re.compile(c["required_failure"])
+            if "allowed_error_ids" in c and (not isinstance(c["allowed_error_ids"], list)
+                    or not c["allowed_error_ids"] or not all(isinstance(i, str) for i in c["allowed_error_ids"])):
+                raise ValueError("allowed_error_ids must be a nonempty list of strings")
         for key in ["argv", "compile"]:
             if key == "compile" and not c.get(key):
                 continue
@@ -86,8 +90,20 @@ def execute(argv, cwd, log, timeout):
     start = time.monotonic()
     try:
         with log.open("w", encoding="utf-8") as out:
-            proc = subprocess.run(argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
-                                  timeout=timeout, check=False)
+            proc = subprocess.Popen(argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT,
+                                    start_new_session=(os.name == "posix"))
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                if os.name == "posix":
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    proc.kill()
+                proc.wait()
+                raise
         return {"returncode": proc.returncode, "duration_s": round(time.monotonic()-start, 3), "state": "exited"}
     except subprocess.TimeoutExpired:
         with log.open("a", encoding="utf-8") as out:
@@ -142,7 +158,12 @@ def run_one(case, root, out, timeout):
         result.update(status="ERROR", category="seed_mismatch")
     elif case["expect"] == "FAIL":
         matched = re.search(case["required_failure"], log.read_text(encoding="utf-8", errors="replace")) is not None
-        if parsed["outcome"]=="FAIL" and matched:
+        allowed = case.get("allowed_error_ids")
+        unexpected_ids = ({i["id"] for i in result["issues"] if i["severity"] in ("ERROR","FATAL")}
+                          - set(allowed)) if allowed is not None else set()
+        if unexpected_ids:
+            result["unexpected_error_ids"] = sorted(unexpected_ids)
+        if parsed["outcome"]=="FAIL" and matched and not unexpected_ids:
             result.update(status="XFAIL", category="expected_negative")
         elif parsed["outcome"]=="PASS" and rc==0:
             result.update(status="XPASS", category="unexpected_pass")

@@ -3,9 +3,23 @@
     {
       "name": "spi_smoke",
       "format": "uvm",
-      "seeds": [1, 42, 100],
-      "argv": ["bash", "{root}/regression/examples/run_questa.sh", "regression_smoke", "{seed}"],
-      "coverage_bins": ["smoke.transaction"]
+      "seeds": [
+        1,
+        42,
+        100
+      ],
+      "argv": [
+        "bash",
+        "{root}/regression/examples/run_questa.sh",
+        "regression_smoke",
+        "{seed}"
+      ],
+      "coverage_bins": [
+        "spi.mode0",
+        "spi.mode1",
+        "spi.mode2",
+        "spi.mode3"
+      ]
     },
     {
       "name": "spi_mismatch_demo",
@@ -13,7 +27,15 @@
       "seed": 42,
       "expect": "FAIL",
       "required_failure": "\\[DEMO_MISMATCH\\]",
-      "argv": ["bash", "{root}/regression/examples/run_questa.sh", "regression_negative", "{seed}"]
+      "argv": [
+        "bash",
+        "{root}/regression/examples/run_questa.sh",
+        "regression_negative",
+        "{seed}"
+      ],
+      "allowed_error_ids": [
+        "DEMO_MISMATCH"
+      ]
     }
   ]
 }

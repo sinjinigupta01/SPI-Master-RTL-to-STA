@@ -24,3 +24,19 @@ jobs:
         with:
           name: verification-regression
           path: build/regression/ci/
+  uvm-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build real UVM SPI smoke bench (Verilator)
+        run: bash regression/examples/build_verilator.sh
+      - name: Run seeded UVM SPI smoke and deliberate negative
+        run: |
+          python3 regression/run.py run --manifest regression/examples/uvm_verilator_manifest.json --jobs 2 --out build/regression/uvm-ci
+      - name: Upload UVM transcripts and results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: uvm-spi-regression
+          path: build/regression/uvm-ci/
