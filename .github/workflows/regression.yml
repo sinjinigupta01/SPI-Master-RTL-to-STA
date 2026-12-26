@@ -18,12 +18,17 @@ jobs:
         run: python3 -m unittest discover -s regression/tests -v
       - name: Execute SPI regression
         run: python3 regression/run.py run --spi --jobs 4 --out build/regression/ci
+      # Reproduce native stimulus.
+      - name: Replay a native seeded case
+        run: python3 regression/run.py replay build/regression/ci/summary.json --id master_d4_w8_s4_h4_i4__seed_1 --out build/regression/replay
       - name: Upload logs and verification reports
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: verification-regression
-          path: build/regression/ci/
+          path: |
+            build/regression/ci/
+            build/regression/replay/
   uvm-regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -34,9 +39,18 @@ jobs:
       - name: Run seeded UVM SPI smoke and deliberate negative
         run: |
           python3 regression/run.py run --manifest regression/examples/uvm_verilator_manifest.json --jobs 2 --out build/regression/uvm-ci
+      # Reproduce real UVM stimulus.
+      - name: Replay UVM seeded case
+        run: python3 regression/run.py replay build/regression/uvm-ci/summary.json --id spi_smoke__seed_42 --out build/regression/uvm-replay
+      # Confirm independent seed streams.
+      - name: Check distinct UVM stimuli
+        run: |
+          python3 -c 'import json; r=json.load(open("build/regression/uvm-ci/summary.json"))["results"]; h=[x["stimulus_sha256"] for x in r if x["status"]=="PASS"]; assert len(h)==3 and all(h) and len(set(h))==3'
       - name: Upload UVM transcripts and results
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: uvm-spi-regression
-          path: build/regression/uvm-ci/
+          path: |
+            build/regression/uvm-ci/
+            build/regression/uvm-replay/

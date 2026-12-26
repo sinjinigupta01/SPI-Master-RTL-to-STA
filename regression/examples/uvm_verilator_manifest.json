@@ -19,7 +19,9 @@
         "spi.mode1",
         "spi.mode2",
         "spi.mode3"
-      ]
+      ],
+      "require_seed_echo": true,
+      "expected_stimulus_count": 16
     },
     {
       "name": "spi_mismatch_demo",
@@ -35,6 +37,12 @@
       ],
       "allowed_error_ids": [
         "DEMO_MISMATCH"
+      ],
+      "require_seed_echo": true,
+      "expected_stimulus_count": 16,
+      "expected_returncodes": [
+        0,
+        1
       ]
     }
   ]
