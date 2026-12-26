@@ -71,20 +71,24 @@ specify `seed: null` for default traffic or `seeds: [1,2,3]` to expand a matrix.
 Use `expect: "FAIL"` plus a narrow `required_failure` regex for a deliberate
 negative test. Never use permissive patterns such as "ERROR" for expected failures.
 
-An optional, small real UVM example (not an SPI DUT bench) is included at
-`examples/uvm_demo.sv`. With a licensed, correctly configured Questa installation
-and UVM library/include setup, run:
+The real UVM SPI smoke harness at `examples/uvm_demo.sv` instantiates the existing
+master and slave and checks data transfer in both directions for all four modes.
+The test uses a virtual interface, seeded randomized data, a receive-valid
+count check, and one controlled checker mismatch in the negative test. It is
+a small UVM test harness, not a complete UVM agent/monitor/scoreboard architecture.
+
+License-free option (Docker, Git and Python/Perl required):
 
 ```sh
-python3 regression/run.py run --manifest regression/examples/uvm_manifest.json --out build/regression/uvm
+bash regression/examples/build_verilator.sh
+python3 regression/run.py run --manifest regression/examples/uvm_verilator_manifest.json --out build/regression/uvm
 ```
 
-The example contains a randomized smoke test and an intentional scoreboard
-mismatch. The wrapper assumes the local simulator can find the UVM library
-and macros; adjust library mapping/include setup for your installation.
-The vendor simulator example has not been executed in the development environment;
-local unit tests use controlled synthetic UVM-format transcripts to validate parser
-and runner behavior.
+The build pins Verilator 5.052 and Accellera UVM 2020.3.1. The separate UVM
+CI job builds once and runs three positive seeds plus an expected-negative case.
+For a licensed UVM-capable Questa installation, use
+`regression/examples/uvm_manifest.json` instead; configure the local UVM library
+and macro include setup as required. The Questa wrapper remains optional.
 
 ## Failure triage
 
@@ -148,11 +152,10 @@ seed set and simulator when treating the result as a regression gate.
 
 ## Validation and limitations
 
-The nine local Python/Perl tests exercise transcript pass/fail parsing,
-deduplication, severity-summary handling, deterministic replay, coverage holes,
+The ten local Python/Perl tests exercise transcript pass/fail parsing,
+deduplication, severity-summary handling, deterministic replay, coverage holes, unrelated errors in negative tests,
 negative tests, timeout and process errors, and matrix and report comparison.
 Synthetic test transcripts are fixtures, not sign-off results. The separate
 GitHub Actions regression workflow installs Icarus, executes the full SPI
-matrix, and uploads real simulator transcripts and reports. A licensed UVM
-simulator is not needed for this CI job; the optional UVM example must be verified
-on an actual supported simulator before claiming UVM execution results.
+matrix, and uploads real simulator transcripts and reports. The separate UVM job uses an open-source simulator; the optional Questa wrapper
+requires a licensed installation and its own validation.
