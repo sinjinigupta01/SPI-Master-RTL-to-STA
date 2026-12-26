@@ -1,0 +1,42 @@
+name: Verification regression
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Python and Perl framework tests
+        run: python3 -m unittest discover -s regression/tests -v
+      - name: Execute SPI regression
+        run: python3 regression/run.py run --spi --jobs 4 --out build/regression/ci
+      - name: Upload logs and verification reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: verification-regression
+          path: build/regression/ci/
+  uvm-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build real UVM SPI smoke bench (Verilator)
+        run: bash regression/examples/build_verilator.sh
+      - name: Run seeded UVM SPI smoke and deliberate negative
+        run: |
+          python3 regression/run.py run --manifest regression/examples/uvm_verilator_manifest.json --jobs 2 --out build/regression/uvm-ci
+      - name: Upload UVM transcripts and results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: uvm-spi-regression
+          path: build/regression/uvm-ci/
