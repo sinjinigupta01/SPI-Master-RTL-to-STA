@@ -1,0 +1,26 @@
+name: Verification regression
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Python and Perl framework tests
+        run: python3 -m unittest discover -s regression/tests -v
+      - name: Execute SPI regression
+        run: python3 regression/run.py run --spi --jobs 4 --out build/regression/ci
+      - name: Upload logs and verification reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: verification-regression
+          path: build/regression/ci/

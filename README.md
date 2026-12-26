@@ -47,6 +47,18 @@ scripts/sweep.sh            # spec sweep: 11 master settings through the whole f
 scripts/inject_bugs.py      # plant 21 bugs one at a time, check that each is caught
 ```
 
+## Verification regression and debug automation
+
+The [regression framework](regression/README.md) runs isolated, seeded SPI simulations in parallel,
+recognizes both native SPI and standard UVM report logs, groups failures by diagnostic signature,
+tracks functional coverage bins, and produces JSON, CSV, JUnit and Markdown reports.
+It preserves the existing timing and RTL flow.
+
+```sh
+python3 regression/run.py run --spi --seeds 1 2 3 --out build/regression/run1
+python3 -m unittest discover -s regression/tests -v
+```
+
 ## Perl timing and regression report
 
 Run from the repository root with Perl 5 and its core modules. No PDK or
