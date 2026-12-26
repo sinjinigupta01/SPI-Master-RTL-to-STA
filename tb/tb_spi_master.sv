@@ -139,6 +139,9 @@ module tb_spi_master;
     task do_transfer(input [1:0] mode, input [DATA_W-1:0] m_tx, input [DATA_W-1:0] s_tx);
         realtime setup_t, hold_t;
         begin
+            // Trace requested payload.
+            if ($test$plusargs("reg_trace"))
+                $display("STIMULUS: mode=%0d mtx=%h stx=%h", mode, m_tx, s_tx);
             // Request consecutive transfers.
             s_cpol   = mode[1];
             s_cpha   = mode[0];
@@ -191,6 +194,9 @@ module tb_spi_master;
     task start_while_busy(input [DATA_W-1:0] m_tx, input [DATA_W-1:0] s_tx);
         integer frames_before;
         begin
+            // Trace busy request.
+            if ($test$plusargs("reg_trace"))
+                $display("STIMULUS: busy mtx=%h stx=%h", m_tx, s_tx);
             frames_before = u_checker.frames;
             s_cpol = 0; s_cpha = 0;
             slave_tx = s_tx;
@@ -221,6 +227,9 @@ module tb_spi_master;
     // Check recovery next frame.
     task reset_mid_transfer(input [1:0] mode);
         begin
+            // Trace interrupted frame.
+            if ($test$plusargs("reg_trace"))
+                $display("STIMULUS: reset mode=%0d", mode);
             s_cpol = mode[1]; s_cpha = mode[0];
             slave_tx = 8'h5A;
             @(posedge clk);
@@ -252,6 +261,7 @@ module tb_spi_master;
     reg [1:0] random_mode;
     reg [DATA_W-1:0] random_mosi, random_miso;
     initial begin
+        // Capture requested random seed.
         seeded = $value$plusargs("seed=%d", random_seed);
         if (seeded) begin
             initial_seed = random_seed;
@@ -279,6 +289,7 @@ module tb_spi_master;
         end
         // Randomize back-to-back transfers.
         for (i = 0; i < 100; i = i + 1) begin
+            // Advance seeded traffic.
             if (seeded) begin
                 random_mode = $random(random_seed);
                 random_mosi = $random(random_seed);
