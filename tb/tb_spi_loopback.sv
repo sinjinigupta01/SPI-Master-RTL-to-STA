@@ -33,6 +33,9 @@ module tb_spi_loopback;
             r     = $random(seed);
             phase = t_s * (((r >> 12) & 1023) / 1024.0);
         end
+        // Trace selected slave timing.
+        if ($test$plusargs("reg_trace"))
+            $display("STIMULUS: period=%0.3f phase=%0.3f", t_s, phase);
         $display("Slave clock: period %0.3f ns, phase %0.3f ns, seed %0d", t_s, phase, seed0);
     end
 
@@ -98,6 +101,9 @@ module tb_spi_loopback;
 
     task do_transfer(input [1:0] mode, input [DATA_W-1:0] mtx, input [DATA_W-1:0] stx);
         begin
+            // Trace requested payload.
+            if ($test$plusargs("reg_trace"))
+                $display("STIMULUS: mode=%0d mtx=%h stx=%h", mode, mtx, stx);
             // Configure only between transfers.
             @(posedge m_clk);
             cpol  <= mode[1];
@@ -153,6 +159,9 @@ module tb_spi_loopback;
             for (k = 0; k < NBURST; k = k + 1) begin
                 b_mtx[k] = $random(seed);
                 b_stx[k] = $random(seed);
+                // Trace burst payload.
+                if ($test$plusargs("reg_trace"))
+                    $display("STIMULUS: burst mode=%0d word=%0d mtx=%h stx=%h", mode, k, b_mtx[k], b_stx[k]);
             end
             b_srx_n = 0;
             @(posedge m_clk);

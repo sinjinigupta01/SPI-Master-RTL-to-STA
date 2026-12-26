@@ -1,5 +1,4 @@
-// Real SPI DUT smoke test for the simulator-independent regression runner.
-// Lightweight UVM test + virtual interface, not a full SPI agent/scoreboard environment.
+// UVM SPI smoke test.
 `timescale 1ns/1ps
 
 interface spi_demo_if;
@@ -8,8 +7,9 @@ interface spi_demo_if;
     logic [7:0] m_tx = 0, s_tx = 0;
     wire [7:0] m_rx, s_rx;
     wire busy, done, s_valid, sclk, cs_n, mosi, miso_out, miso_oe;
-    // Slave drives only when selected; no sampling takes place when CS is high.
+    // Gate slave output.
     wire miso = miso_oe ? miso_out : 1'b0;
+    // Independent clock domains.
     integer valid_count = 0;
     always #5 m_clk = ~m_clk;
     initial begin
@@ -18,6 +18,7 @@ interface spi_demo_if;
     end
     always @(posedge s_clk) if (s_valid) valid_count = valid_count + 1;
 
+    // Allow reset synchronization.
     task automatic reset();
         rst_n = 0;
         start = 0;
@@ -27,8 +28,9 @@ interface spi_demo_if;
     endtask
 
     task automatic transfer(input bit [1:0] mode, input bit [7:0] mtx, stx,
-                            output bit [7:0] mrx, srx,
+                            output logic [7:0] mrx, srx,
                             output int received);
+        // Wait for master idle.
         wait (!busy);
         @(negedge m_clk);
         cpol = mode[1];
@@ -40,6 +42,7 @@ interface spi_demo_if;
         @(negedge cs_n);
         @(negedge m_clk);
         start = 0;
+        // Wait for slave completion.
         @(posedge done);
         repeat (4) @(negedge s_clk);
         mrx = m_rx;
@@ -66,31 +69,35 @@ package regression_demo_pkg;
         endfunction
 
         task run_phase(uvm_phase phase);
-            bit [7:0] mtx, stx, mrx, srx, expected_mrx;
+            bit [7:0] mtx, stx, expected_mrx;
+            logic [7:0] mrx, srx;
             int received, seed;
             bit injected = 0;
             bit inject_this;
             int hits[4];
+            // Keep run phase active.
             phase.raise_objection(this);
             if ($value$plusargs("reg_seed=%d", seed))
                 $display("Regression seed: %0d", seed);
             vif.reset();
-            for (int mode=0; mode<4; mode++) begin
+            // Exercise all four modes.
+            for (int mode = 0; mode < 4; mode++) begin
                 hits[mode] = 0;
                 repeat (4) begin
                     mtx = 8'($urandom_range(255,0));
                     stx = 8'($urandom_range(255,0));
+                    // Record actual randomized payload.
+                    $display("STIMULUS: mode=%0d mtx=%02h stx=%02h", mode, mtx, stx);
                     vif.transfer(2'(mode), mtx, stx, mrx, srx, received);
                     expected_mrx = stx;
-                    // A controlled negative test alters the checker expectation,
-                    // not the DUT output, to prove that the UVM log is triaged.
+                    // Inject one checker mismatch.
                     inject_this = inject_mismatch && !injected;
                     if (inject_this) begin
                         injected = 1;
                         expected_mrx = stx ^ 8'h01;
                     end
-                    if (mrx !== expected_mrx || srx !== mtx || received != 1) begin
-                        if (inject_this && mrx === stx && srx === mtx && received == 1)
+                    if (mrx !== expected_mrx || srx !== mtx || received !== 1) begin
+                        if (inject_this && mrx === stx && srx === mtx && received === 1)
                             `uvm_error("DEMO_MISMATCH", $sformatf("Scoreboard mismatch: expected 0x%02h actual 0x%02h; slave expected 0x%02h actual 0x%02h; valid=%0d",
                                        expected_mrx,mrx,mtx,srx,received))
                         else
@@ -101,6 +108,7 @@ package regression_demo_pkg;
                         `uvm_info("SPI_OK", $sformatf("mode=%0d mtx=%02h stx=%02h",mode,mtx,stx), UVM_LOW)
                     end
                 end
+                // Export successful transfer count.
                 $display("COVERAGE: bin=spi.mode%0d hits=%0d",mode,hits[mode]);
             end
             phase.drop_objection(this);
@@ -127,6 +135,7 @@ module uvm_demo;
     import uvm_pkg::*;
     import regression_demo_pkg::*;
     spi_demo_if bus();
+    // Connect production RTL.
     spi_master master(
         .clk(bus.m_clk), .rst_n(bus.rst_n), .start(bus.start),
         .cpol(bus.cpol), .cpha(bus.cpha), .tx_data(bus.m_tx), .rx_data(bus.m_rx),
@@ -143,6 +152,7 @@ module uvm_demo;
         uvm_config_db#(virtual spi_demo_if)::set(null, "*", "vif", bus);
         run_test();
     end
+    // Catch stalled simulations.
     initial begin
         #1000000;
         `uvm_fatal("WATCHDOG","SPI simulation timeout")
