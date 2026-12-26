@@ -9,7 +9,7 @@ if [[ ! -d build/uvm-core/.git ]]; then
 fi
 # An existing checkout must match the intended release.
 [[ "$(git -C build/uvm-core describe --tags --exact-match HEAD)" == "2020.3.1" ]]
-docker run --rm --user "$(id -u):$(id -g)" -v "$root:/work" -w /work \
+docker run --rm -e CCACHE_DISABLE=1 -e HOME=/tmp --user "$(id -u):$(id -g)" -v "$root:/work" -w /work \
     verilator/verilator:v5.052 --binary --timing -Wno-fatal -j 2 \
     --top-module uvm_demo --Mdir build/uvm_obj \
     +define+UVM_NO_DPI +incdir+build/uvm-core/src \
