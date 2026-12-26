@@ -2,3 +2,4 @@ build/
 *.vcd
 pdk/
 tools/
+__pycache__/\n*.pyc\n
