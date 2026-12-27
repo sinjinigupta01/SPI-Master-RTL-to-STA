@@ -98,7 +98,7 @@ BUGS = [
 # real bugs: here, to show that not every flop needs a reset.
 BENIGN = {"B13"}
 
-CHECKS = ["Lint", "Master sim", "Loopback sim", "Synthesis", "Gate sim", "STA", "CDC check"]
+CHECKS = ["Lint", "Master sim", "Slave sim", "Loopback sim", "Synthesis", "Gate sim", "STA", "CDC check"]
 
 
 def sh(cmd, cwd, log):
@@ -130,11 +130,14 @@ def run_checks(d):
                "verilator --lint-only -Wall rtl/reset_sync.sv rtl/spi_slave.sv", d, f"{d}/lint.log")
     res["Lint"] = rc != 0
     rc, out = sh(f"{iv} -o build/m rtl/reset_sync.sv rtl/spi_master.sv tb/spi_protocol_checker.sv "
-                 f"tb/tb_spi_master.sv && vvp -n build/m", d, f"{d}/master.log")
+                 f"tb/spi_master_model.sv tb/tb_spi_master.sv && vvp -n build/m", d, f"{d}/master.log")
     res["Master sim"] = rc != 0 or "\nPASS" not in "\n" + out
     rc, out = sh(f"{iv} -o build/l rtl/reset_sync.sv rtl/spi_master.sv rtl/spi_slave.sv "
                  f"tb/spi_protocol_checker.sv tb/tb_spi_loopback.sv && vvp -n build/l", d, f"{d}/loop.log")
     res["Loopback sim"] = rc != 0 or "\nPASS" not in "\n" + out
+    rc, out = sh(f"{iv} -o build/s rtl/reset_sync.sv rtl/spi_slave.sv tb/tb_spi_slave.sv && "
+                 f"vvp -n build/s", d, f"{d}/slave.log")
+    res["Slave sim"] = rc != 0 or "\nPASS" not in "\n" + out
     rc, _ = sh("scripts/synth.sh", d, f"{d}/synth.log")
     res["Synthesis"] = rc != 0
     if rc != 0:

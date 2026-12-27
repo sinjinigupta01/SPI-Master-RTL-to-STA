@@ -12,19 +12,36 @@ verilator --lint-only -Wall rtl/reset_sync.sv rtl/spi_slave.sv
 
 echo "== Master vs model slave =="
 
-# CLK_DIV DATA_W CS_SETUP CS_HOLD CS_IDLE
-configs=("4 8 4 4 4" "2 8 1 1 1" "3 8 2 5 1" "5 8 7 3 9" "8 16 1 8 2" "7 12 3 1 6" "2 2 4 4 4")
+# CLK_DIV DATA_W CS_SETUP CS_HOLD CS_IDLE [RX_INDEXED, default 0]
+configs=("4 8 4 4 4" "4 8 4 4 4 1" "3 12 2 5 1 1" "2 8 1 1 1" "3 8 2 5 1" "5 8 7 3 9" "8 16 1 8 2" "7 12 3 1 6" "2 2 4 4 4")
 fail=0
 for cfg in "${configs[@]}"; do
     set -- $cfg
-    out="build/sim_div$1_w$2_s$3_h$4_i$5"
+    out="build/sim_div$1_w$2_s$3_h$4_i$5${6:+_x$6}"
     iverilog -g2012 -Wall -P tb_spi_master.CLK_DIV="$1" -P tb_spi_master.DATA_W="$2" \
         -P tb_spi_master.CS_SETUP="$3" -P tb_spi_master.CS_HOLD="$4" -P tb_spi_master.CS_IDLE="$5" \
-        -o "$out" rtl/reset_sync.sv rtl/spi_master.sv tb/spi_protocol_checker.sv tb/tb_spi_master.sv
+        -P tb_spi_master.RX_INDEXED="${6:-0}" \
+        -o "$out" rtl/reset_sync.sv rtl/spi_master.sv tb/spi_protocol_checker.sv \
+        tb/spi_master_model.sv tb/tb_spi_master.sv
     result=$(vvp -n "$out" | tee "$out.log" | grep -E '^(PASS|FAIL)' | tail -1)
-    echo "CLK_DIV=$1 DATA_W=$2 CS_SETUP=$3 CS_HOLD=$4 CS_IDLE=$5: $result"
+    echo "CLK_DIV=$1 DATA_W=$2 CS_SETUP=$3 CS_HOLD=$4 CS_IDLE=$5 RX_INDEXED=${6:-0}: $result"
     [[ "$result" == PASS* ]] || fail=1
 done
+echo "== Slave on its own, against a per-clock model =="
+for w in 8 2 13; do
+    out="build/slave_w$w"
+    iverilog -g2012 -Wall -P tb_spi_slave.DATA_W="$w" -o "$out" \
+        rtl/reset_sync.sv rtl/spi_slave.sv tb/tb_spi_slave.sv
+    for seed in 1 2 3 4 5; do
+        result=$(vvp -n "$out" +seed=$seed | tee "$out.seed$seed.log" | grep -E '^(PASS|FAIL)' | tail -1)
+        echo "DATA_W=$w seed $seed: $result"
+        [[ "$result" == PASS* ]] || fail=1
+    done
+done
+
+echo "== Directed boundary bench, clean and with 10 planted bugs =="
+python3 scripts/check_spi_boundaries.py || fail=1
+
 echo "== Master + slave loopback (master clock 10 ns) =="
 # CLK_DIV  slave clock period (ns)  CS_SETUP  CS_HOLD  DATA_W  expected  [CS_IDLE, default 4]
 # The slave needs half an SCLK period and the CS setup time to be longer
@@ -68,7 +85,8 @@ echo "== Bad parameters must stop the build =="
 for bad in "CLK_DIV=1" "CS_SETUP=0" "CS_SETUP=300" "CS_HOLD=0" "CS_IDLE=256"; do
     out="build/badparam_${bad/=/_}"
     iverilog -g2012 -P tb_spi_master.$bad -o "$out" \
-        rtl/reset_sync.sv rtl/spi_master.sv tb/spi_protocol_checker.sv tb/tb_spi_master.sv 2>/dev/null
+        rtl/reset_sync.sv rtl/spi_master.sv tb/spi_protocol_checker.sv \
+        tb/spi_master_model.sv tb/tb_spi_master.sv 2>/dev/null
     # Save the output first: vvp exits with status 1 after $fatal, and with
     # pipefail that made "vvp | grep -q FATAL" count as no match.
     msg=$(vvp -n "$out" 2>&1 || true)

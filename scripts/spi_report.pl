@@ -110,9 +110,12 @@ sub log_result {
 }
 
 if ($rtl) {
-    for (qw(4_w8_s4_h4_i4 2_w8_s1_h1_i1 3_w8_s2_h5_i1 5_w8_s7_h3_i9
+    for (qw(4_w8_s4_h4_i4 4_w8_s4_h4_i4_x1 3_w12_s2_h5_i1_x1 2_w8_s1_h1_i1 3_w8_s2_h5_i1 5_w8_s7_h3_i9
             8_w16_s1_h8_i2 7_w12_s3_h1_i6 2_w2_s4_h4_i4)) {
         log_result("build/sim_div$_.log", 0, 128);
+    }
+    for my $w (8, 2, 13) {
+        log_result("build/slave_w$w.seed$_.log", 0, 400) for 1..5;
     }
     for my $cfg (qw(4_ts8_s4_h4_w8_i4 3_ts8_s3_h1_w8_i4 7_ts20_s7_h1_w8_i4
                     2_ts4_s3_h1_w16_i4 17_ts50_s17_h4_w8_i4)) {
@@ -126,6 +129,7 @@ if ($rtl) {
 }
 if ($gls) {
     log_result('build/gls/master.log', 0, 128);
+    log_result('build/gls/slave.log', 0, 400);
     log_result("build/gls/loopback_$_.log", 0, 280) for 0..2;
 }
 

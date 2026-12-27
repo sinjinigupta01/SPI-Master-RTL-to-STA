@@ -52,7 +52,8 @@ def compare(name, sources, target=None):
             for path, data in sources.items():
                 (Path(temp) / path).write_text(data)
             run(["iverilog", "-g2012", "-s", top, "-o", "sim", *sources,
-                 str(ROOT / "tb/spi_protocol_checker.sv"), str(ROOT / f"tb/{top}.sv")],
+                 str(ROOT / "tb/spi_protocol_checker.sv"),
+                 *([str(ROOT / "tb/spi_master_model.sv")] if kind == "master" else []), str(ROOT / f"tb/{top}.sv")],
                 cwd=temp, check=True, timeout=30)
             result = run(["vvp", "-n", "sim"], cwd=temp, stdout=PIPE, stderr=STDOUT,
                          text=True, timeout=30)

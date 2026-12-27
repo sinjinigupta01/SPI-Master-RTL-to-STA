@@ -53,7 +53,7 @@ for cfg in "${configs[@]}"; do
 
     # 1. RTL simulation (all four SPI modes, random data, corner cases)
     iverilog -g2012 "${params[@]}" -o "$d/rtl" rtl/reset_sync.sv rtl/spi_master.sv \
-        tb/spi_protocol_checker.sv tb/tb_spi_master.sv
+        tb/spi_protocol_checker.sv tb/spi_master_model.sv tb/tb_spi_master.sv
     rtl=$(vvp -n "$d/rtl" | tee "$d/rtl.log" | grep -E '^(PASS|FAIL)' | tail -1)
 
     # 2. synthesis with these parameters
@@ -75,7 +75,7 @@ for cfg in "${configs[@]}"; do
     # 3. gate-level simulation of that netlist
     gls_models "$d/gls" "$d/spi_master.v"
     iverilog -g2012 -grelative-include -DGLS -DUNIT_DELAY=#1 -DFUNCTIONAL "${params[@]}" \
-        "${GLS_MODELS[@]}" tb/spi_protocol_checker.sv "$d/spi_master.v" tb/tb_spi_master.sv -o "$d/gls/sim"
+        "${GLS_MODELS[@]}" tb/spi_protocol_checker.sv tb/spi_master_model.sv "$d/spi_master.v" tb/tb_spi_master.sv -o "$d/gls/sim"
     gls=$(vvp -n "$d/gls/sim" | tee "$d/gls.log" | grep -E '^(PASS|FAIL)' | tail -1)
 
     # 4. STA at the target clock (full run: setup, hold, OCV, design rules)
