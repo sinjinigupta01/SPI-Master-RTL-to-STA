@@ -21,8 +21,9 @@ Every real error found in this project: what the code is for, what went wrong, w
 | 13 | Timing setup | Missing hold multicycle on MOSI | No, a false violation |
 | 14 | Netlist | Reset net too weak, and an invented reset delay | Yes, fixed |
 | 15 | Script | A correct rejection was reported as missing | No |
+| 16 | CI | One failed download turned the whole run red | No |
 
-Entries 1 to 8 come from the bug audit of December 2026. It plants every simple RTL bug, one at a time, and lists the ones that no bench notices (see [dv-regression-framework](https://github.com/sinjinigupta01/dv-regression-framework)). It found no bug in the SPI RTL. Entries 9 to 15 were found earlier, while the project was built.
+Entries 1 to 8 come from the bug audit of December 2026. It plants every simple RTL bug, one at a time, and lists the ones that no bench notices (see [dv-regression-framework](https://github.com/sinjinigupta01/dv-regression-framework)). It found no bug in the SPI RTL. Entries 9 to 15 were found earlier, while the project was built. Entry 16 came up when the audit results were pushed.
 
 ## Found by the bug audit
 
@@ -153,3 +154,13 @@ Entries 1 to 8 come from the bug audit of December 2026. It plants every simple 
 - **What broke:** a correct rejection would be reported as missing.
 - **Why it happened:** `pipefail` is good practice, but here a non-zero exit is the expected result.
 - **Fix:** the output is saved first and searched afterwards.
+
+## Found while the audit was published
+
+### 16. One failed download failed the whole run
+
+- **Purpose of the code:** `scripts/get_pdk.sh` downloads the SKY130 cell library for synthesis.
+- **Error:** it tried once. The server answered 503 (temporarily unavailable) and the script stopped.
+- **What broke:** a CI run was red although all simulations in it had passed. Synthesis and timing did not run.
+- **Why it happened:** the download had always worked, so a failure was never planned for.
+- **Fix:** up to five tries with a pause in between. A wrong address still fails.

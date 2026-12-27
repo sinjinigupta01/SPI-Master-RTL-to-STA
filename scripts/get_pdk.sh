@@ -14,7 +14,7 @@ LIB=pdk/sky130_fd_sc_hd__tt_025C_1v80.lib
 
 if [[ ! -s "$LIB" ]]; then
     echo "Downloading sky130 hd tt_025C_1v80 Liberty"
-    curl -fsSL -o "$LIB" \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$LIB" \
         "https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/$ORFS_COMMIT/flow/platforms/sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
 fi
 
@@ -24,7 +24,11 @@ if [[ ! -d pdk/sc_hd/cells ]]; then
     git init -q pdk/sc_hd
     git -C pdk/sc_hd remote add origin https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd
     git -C pdk/sc_hd sparse-checkout set --no-cone '/cells/*/*.functional.v' '/models/*'
-    git -C pdk/sc_hd fetch -q --depth 1 --filter=blob:none origin "$SCHD_COMMIT"
+    for try in 1 2 3 4 5; do      # a busy server must not fail the whole flow
+        git -C pdk/sc_hd fetch -q --depth 1 --filter=blob:none origin "$SCHD_COMMIT" && break
+        [[ $try == 5 ]] && exit 1
+        sleep 5
+    done
     git -C pdk/sc_hd checkout -q FETCH_HEAD
 fi
 
